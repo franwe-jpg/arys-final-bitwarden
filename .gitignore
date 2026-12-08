@@ -1,0 +1,18 @@
+# Secrets and runtime state — never commit
+.env
+*.env
+!.env.example
+data/
+bwdata/
+*.key
+*.pem
+*.crt
+wg*.conf
+!wg*.conf.example
+*.sqlite
+*.db
+backups/
+
+# Editor / OS
+.DS_Store
+*.swp
