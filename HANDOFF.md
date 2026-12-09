@@ -85,6 +85,12 @@ concepts.
 - **Real-life use after the exam:** owner will use it as their real password
   manager via browser extension, mobile app, desktop app and web vault. Demo uses
   fictional accounts; never show the real account on screen.
+- **Post-exam migration to Vaultwarden is planned (optional):** the owner likes
+  Vaultwarden's free premium features for daily use. Keep the infrastructure
+  (Caddy, WireGuard, firewall, fail2ban) server-agnostic so only the vault
+  container and its fail2ban filter change. See §6.4.
+- **The notebook will not be on 24/7.** Daily-use implications in §7 must be
+  documented in the report's limitations section.
 
 ## 5. Verified facts (with sources)
 
@@ -104,7 +110,90 @@ concepts.
 - Identity log line for failures: `[WRN] Failed login attempt, 2FA invalid.`
   (standard deployment path `bwdata/logs/identity/Identity/*.txt`).
 
-## 6. Open items to validate in the lab
+## 6. Alternatives research (feeds report section 4)
+
+### 6.1 Bitwarden lite vs Vaultwarden
+
+| Feature | Bitwarden lite | Vaultwarden |
+|---|---|---|
+| Vendor | Bitwarden Inc. (official) | Independent community project, "not associated with Bitwarden, Inc." (formerly bitwarden_rs) |
+| Clients | Official Bitwarden apps | Same official Bitwarden apps (reimplements the server API in Rust) |
+| Vault, zero-knowledge encryption, generator, passkeys | Free | Free |
+| 2FA TOTP / FIDO2 WebAuthn / email | Free | Free |
+| 2FA YubiKey OTP / Duo | Premium | Free |
+| Integrated authenticator (store site TOTP seeds) | Premium | Free |
+| Encrypted file attachments | Premium | Free |
+| Emergency access | Premium | Free |
+| Organization event logs | Teams/Enterprise | Free |
+| Admin panel | Limited | Included |
+| Security audits | Third-party audits published by Bitwarden | No formal audit mentioned; disclaims liability for data loss |
+
+Bitwarden Premium: USD 19.80/year (Families USD 47.88/year, 6 users); for
+self-hosted it is enabled by uploading a purchased license.
+<https://bitwarden.com/pricing/> · <https://github.com/dani-garcia/vaultwarden>
+
+Recent Vaultwarden CVEs (good discussion material; Bitwarden has had CVEs too —
+the point is audit process, not perfection):
+
+- **CVE-2025-24365** — broken access control: an authenticated user could obtain
+  owner rights over another organization on the same instance. Fixed in 1.33.0.
+  <https://nvd.nist.gov/vuln/detail/CVE-2025-24365>
+- **CVE-2026-27801** — 2FA bypass on protected actions (faulty rate limiting).
+  Fixed in 1.35.0. <https://nvd.nist.gov/vuln/detail/CVE-2026-27801>
+
+### 6.2 Security argument for the defense (agreed reasoning)
+
+- Vault confidentiality does **not** depend on the server implementation:
+  encryption/decryption happens in the official clients in both cases; a stolen
+  database yields ciphertext either way.
+- The server **does** enforce authentication, 2FA and authorization, and it serves
+  the web vault code. Server bugs (like the CVEs above) bypass those controls
+  regardless of our configuration → "open source" ≠ "audited".
+- In this deployment the exposure is low because only enrolled WireGuard peers can
+  reach the server and there is a single user. The choice is defensible **because
+  of defense in depth**, not because the software origin is irrelevant.
+  Patching is mandatory either way.
+
+### 6.3 KeePassXC
+
+File-based (local encrypted KDBX database, synced e.g. with Syncthing), no server.
+Supports offline editing — the one thing a self-hosted server cannot offer when it
+is switched off (§7). Not suitable for the project's goal (securing a server), but
+the right comparison point for the availability trade-off.
+
+### 6.4 Migration path (Bitwarden lite → Vaultwarden)
+
+Verified in <https://bitwarden.com/help/export-your-data/>:
+
+1. Export as **`.json` (Encrypted, Password-protected)** or `.zip` (includes
+   attachments). **Never "Account-restricted"**: it only imports into the same
+   account. Avoid leaving plaintext `.json`/`.csv` exports around.
+2. Swap the vault container; create the account; import.
+3. Re-enable 2FA (account settings are not exported).
+4. Clients keep the same server URL.
+
+Not exported: trash, Sends, organization data (separate export). Passkeys are
+included (those created before 2024.3.1 should not be used as long-term backups).
+
+## 7. Daily-use constraints (server not always on)
+
+Verified in <https://bitwarden.com/help/using-bitwarden-offline/>:
+
+| With the notebook off | Works? |
+|---|---|
+| View passwords | Yes — clients cache the encrypted vault |
+| Autofill | Yes |
+| Save new / edit items | **No** — offline vault is read-only |
+| Log in on a new device | No |
+| Indefinite offline use | No — offline sessions expire after 30 days (browser/desktop), 90 days (mobile) |
+
+Community reports of apps logging out when the server is unreachable — test it.
+Mitigations: keep the notebook on while at home (low consumption; battery acts as
+UPS), WireGuard always-on on the phone, **regular backups** (losing the notebook
+without a backup loses the vault). Future idea: use `bw` CLI to inject secrets into
+the owner's dev projects instead of plaintext `.env` files.
+
+## 8. Open items to validate in the lab
 
 - [ ] **Log path in Bitwarden lite** (not documented; standard path above does
       not apply). Mount logs to the host so fail2ban can read them.
@@ -121,7 +210,7 @@ concepts.
 - [ ] University Wi-Fi may isolate clients or block UDP → **phone hotspot as
       backup network** for the demo. Test before exam day.
 
-## 7. Draft test plan (validation of controls)
+## 9. Draft test plan (validation of controls)
 
 | # | Control | Test | Expected result |
 |---|---|---|---|
@@ -135,23 +224,24 @@ concepts.
 | T8 | KDF | Offline guessing on a test vault: weak vs strong master password | Weak recovered quickly; strong infeasible (links to TP7 Part B) |
 | T9 | Device auth | WireGuard peer with unknown key tries to connect | Handshake rejected |
 | T10 | Backup | Backup and restore of the vault | Data recovered intact |
+| T11 | Availability | Stop the server; use mobile/browser clients | Vault readable and autofill works; saving/editing fails (documents §7) |
 
 Capture evidence (screenshots, command output) for every test → section 7 of the
 report.
 
-## 8. Suggested week plan
+## 10. Suggested week plan
 
 | Day | Work |
 |---|---|
 | 1 | Architecture diagram + repo skeleton (`docker-compose.yml`, `Caddyfile`, `.env.example`, `setup.sh`) |
 | 2 | Bitwarden lite + Caddy/TLS up; create fictional accounts; enable TOTP + passkey |
-| 3 | WireGuard + firewall; fail2ban (resolve open items in §6) |
-| 4 | Run tests T1–T10, collect evidence |
+| 3 | WireGuard + firewall; fail2ban (resolve open items in §8) |
+| 4 | Run tests T1–T11, collect evidence |
 | 5 | Report: theory sections (crypto, KDF, auth, TLS, WireGuard) + alternatives |
 | 6 | Report: design, implementation, results, limitations, conclusions; send to professors |
 | 7 | Demo rehearsal (with hotspot), defense Q&A prep |
 
-## 9. Repository conventions
+## 11. Repository conventions
 
 - **Secrets never committed:** `.env`, installation key, WireGuard private keys,
   TLS keys, database, backups. Commit `*.example` templates only (see
@@ -166,7 +256,7 @@ report.
   cryptography incl. TLS and WireGuard (U6), authentication incl. Argon2, TOTP,
   passkeys (U7), monitoring/syslog (U8).
 
-## 10. Next step
+## 12. Next step
 
 Design the architecture and finalize the test plan, then create the repo
 skeleton (Day 1).
