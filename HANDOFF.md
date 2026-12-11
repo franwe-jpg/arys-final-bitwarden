@@ -1,58 +1,60 @@
-# HANDOFF — ARyS final project
+# HANDOFF — Trabajo final ARyS
 
-Context transfer from the planning session (2026-12-08). Read this fully before
-doing any work. All work continues on the **notebook** that will act as the
-server; the planning machine is no longer used.
+Traspaso de contexto de la sesión de planificación (2026-12-08). Leerlo completo
+antes de trabajar. Todo el trabajo sigue en la **notebook** que va a funcionar
+como servidor; la máquina de planificación ya no se usa.
 
-## 1. Project status
+## 1. Estado del proyecto
 
-- **Topic approved** by prof. Bruno Zappellini.
-- **Exam date:** ~2026-12-15 (one week from planning).
-- **Report deadline:** must be sent *before* the exam so the three professors can
-  review it and request corrections. Exact date still unknown → ask the professor.
-- **Owner:** Franco Soler (GitHub `franwe-jpg`).
+- **Tema aprobado** por el prof. Bruno Zappellini.
+- **Fecha del examen:** ~2026-12-15 (una semana después de la planificación).
+- **Entrega del informe:** se envía *antes* del examen para que los tres
+  profesores lo revisen y pidan correcciones. Fecha exacta todavía desconocida →
+  consultar al profesor.
+- **Responsable:** Franco Soler (GitHub `franwe-jpg`).
 
-## 2. Approved scope
+## 2. Alcance aprobado
 
-> Implementation and hardening of a self-hosted password manager, applying a
-> defense-in-depth strategy.
+> Implementación y hardening de un gestor de contraseñas autoalojado, aplicando
+> una estrategia de defensa en profundidad.
 
-| Layer | Tool | Purpose |
+| Capa | Herramienta | Propósito |
 |---|---|---|
-| Vault | **Bitwarden lite** (official, single container) | Client-side encrypted vault; server stores ciphertext only (zero-knowledge) |
-| Authentication | Bitwarden 2FA: **TOTP** + **FIDO2/WebAuthn (passkeys)** | Second factor for vault login |
-| Transport | **TLS** via reverse proxy (Caddy) | Encrypted, authenticated channel; web vault requires HTTPS (WebCrypto needs a secure context) |
-| Network access | **WireGuard** VPN | Service never exposed to the internet; only enrolled devices reach it |
-| Brute-force defense | **fail2ban** | Detect failed logins in logs, ban IPs in the firewall |
-| Logging | journald/syslog, proxy access log, fail2ban log | Audit of authentication and access attempts |
+| Bóveda | **Bitwarden lite** (oficial, un solo contenedor) | Bóveda cifrada del lado del cliente; el servidor guarda solo texto cifrado (zero-knowledge) |
+| Autenticación | 2FA de Bitwarden: **TOTP** + **FIDO2/WebAuthn (passkeys)** | Segundo factor para el login a la bóveda |
+| Transporte | **TLS** mediante proxy inverso (Caddy) | Canal cifrado y autenticado; el web vault exige HTTPS (WebCrypto necesita un contexto seguro) |
+| Acceso de red | VPN **WireGuard** | El servicio nunca se expone a internet; solo llegan los dispositivos enrolados |
+| Defensa contra fuerza bruta | **fail2ban** | Detectar logins fallidos en los logs y bloquear IPs en el firewall |
+| Registro | journald/syslog, log de acceso del proxy, log de fail2ban | Auditoría de intentos de autenticación y acceso |
 
-Extensions explicitly **out of scope**: SSO (Authelia/Keycloak).
+Extensiones explícitamente **fuera de alcance**: SSO (Authelia/Keycloak).
 
-## 3. Professor's requirements (from his reply)
+## 3. Requisitos del profesor (según su respuesta)
 
-The work must **not** be an installation tutorial. It must research and explain
-how each mechanism works, and validate it in the lab.
+El trabajo **no** debe ser un tutorial de instalación. Tiene que investigar y
+explicar cómo funciona cada mecanismo, y validarlo en el laboratorio.
 
-Topics the report must explain:
+Temas que el informe debe explicar:
 
-1. How the vault is encrypted/decrypted, which algorithms are used, how keys are
-   generated and protected.
-2. How the master password is used and the difference between **authenticating
-   the user** and **decrypting the data**.
-3. How KDFs work: **PBKDF2** and **Argon2id**.
-4. How **TOTP, FIDO2, WebAuthn and passkeys** work and how they differ.
-5. How **TLS**, digital certificates and chains of trust work.
-6. How **WireGuard** works, its cryptographic mechanisms, and how devices
-   authenticate.
-7. How server access is restricted and how failed authentication attempts are
-   detected and blocked.
-8. Alternatives (**Vaultwarden**, **KeePassXC**, others) and justification of the
-   chosen solution.
+1. Cómo se cifra y descifra la bóveda, qué algoritmos se usan, cómo se generan y
+   protegen las claves.
+2. Cómo se usa la contraseña maestra y la diferencia entre **autenticar al
+   usuario** y **descifrar los datos**.
+3. Cómo funcionan los KDF: **PBKDF2** y **Argon2id**.
+4. Cómo funcionan **TOTP, FIDO2, WebAuthn y passkeys** y en qué se diferencian.
+5. Cómo funcionan **TLS**, los certificados digitales y las cadenas de confianza.
+6. Cómo funciona **WireGuard**, sus mecanismos criptográficos y cómo se
+   autentican los dispositivos.
+7. Cómo se restringe el acceso al servidor y cómo se detectan y bloquean los
+   intentos de autenticación fallidos.
+8. Alternativas (**Vaultwarden**, **KeePassXC**, otras) y justificación de la
+   solución elegida.
 
-Lab: prepare **tests that prove the effectiveness** of each control, not just
-show tools running. Use **fictional accounts and passwords** only.
+Laboratorio: preparar **pruebas que demuestren la efectividad** de cada control,
+no solo mostrar herramientas funcionando. Usar **solo cuentas y contraseñas
+ficticias**.
 
-Required report structure:
+Estructura obligatoria del informe:
 
 1. Introducción y objetivos
 2. Marco teórico
@@ -65,198 +67,234 @@ Required report structure:
 9. Conclusiones
 10. Bibliografía y referencias
 
-Exam day: present, defend, live demo, and answer questions on related course
-concepts.
+Día del examen: presentar, defender, demo en vivo y responder preguntas sobre
+conceptos relacionados de la materia.
 
-## 4. Decisions already made (do not re-litigate)
+## 4. Decisiones tomadas (no volver a discutirlas)
 
-- **Bitwarden lite over Vaultwarden:** official and supported (exited beta Dec 2025,
-  formerly "Bitwarden Unified"), ~200 MB RAM, single container, SQLite/PostgreSQL/
-  MariaDB. Vaultwarden is unofficial (not audited by Bitwarden) → discussed as an
-  alternative in the report.
-- **Host:** the owner's notebook (i3, 8 GB RAM) running **Kali Linux**. This is the
-  owner's choice. Do not suggest changing the OS and do not mention it as a
-  limitation in deliverables.
-- **No VM:** build directly on the notebook (it is carried to the exam and stays as
-  the real server afterwards). Docker gives isolation.
-- **No port forwarding to the internet.** Access only through WireGuard.
-- **Framing:** tests are presented as *validation of controls* on our own lab, not
-  as "attacks". The owner does not want an attacker narrative.
-- **Real-life use after the exam:** owner will use it as their real password
-  manager via browser extension, mobile app, desktop app and web vault. Demo uses
-  fictional accounts; never show the real account on screen.
-- **Post-exam migration to Vaultwarden is planned (optional):** the owner likes
-  Vaultwarden's free premium features for daily use. Keep the infrastructure
-  (Caddy, WireGuard, firewall, fail2ban) server-agnostic so only the vault
-  container and its fail2ban filter change. See §6.4.
-- **The notebook will not be on 24/7.** Daily-use implications in §7 must be
-  documented in the report's limitations section.
+- **Bitwarden lite en lugar de Vaultwarden:** oficial y con soporte (salió de beta
+  en dic. 2025, antes "Bitwarden Unified"), ~200 MB de RAM, un solo contenedor,
+  SQLite/PostgreSQL/MariaDB. Vaultwarden no es oficial (no lo audita Bitwarden) →
+  se discute como alternativa en el informe.
+- **Host:** la notebook del responsable (i3, 8 GB de RAM) con **Kali Linux**. Es
+  elección del responsable. No sugerir cambiar el sistema operativo ni
+  mencionarlo como limitación en los entregables.
+- **Sin VM:** se monta directamente en la notebook (se lleva al examen y después
+  queda como servidor real). Docker aporta el aislamiento.
+- **Sin redirección de puertos hacia internet.** Acceso solo a través de WireGuard.
+- **Enfoque:** las pruebas se presentan como *validación de controles* en nuestro
+  propio laboratorio, no como "ataques". El responsable no quiere una narrativa de
+  atacante.
+- **Uso real después del examen:** el responsable lo va a usar como su gestor de
+  contraseñas real mediante la extensión del navegador, la app móvil, la app de
+  escritorio y el web vault. La demo usa cuentas ficticias; nunca mostrar la
+  cuenta real en pantalla.
+- **Migración a Vaultwarden planificada para después del examen (opcional):** al
+  responsable le gustan las funciones premium gratuitas de Vaultwarden para el uso
+  diario. Mantener la infraestructura (Caddy, WireGuard, firewall, fail2ban)
+  independiente del servidor, de modo que solo cambien el contenedor de la bóveda
+  y su filtro de fail2ban. Ver §6.4.
+- **La notebook no va a estar encendida 24/7.** Las consecuencias para el uso
+  diario (§7) deben documentarse en la sección de limitaciones del informe.
 
-## 5. Verified facts (with sources)
+## 5. Hechos verificados (con fuentes)
 
-- Standard self-hosted Bitwarden: min 2 GB RAM / 12 GB disk, multi-container,
-  MSSQL only, x64 only. Lite: ≥200 MB RAM, ≥1 GB disk, single image, ARM support,
-  intended for personal/home-lab use.
+- Bitwarden autoalojado estándar: mín. 2 GB de RAM / 12 GB de disco,
+  multicontenedor, solo MSSQL, solo x64. Lite: ≥200 MB de RAM, ≥1 GB de disco,
+  una sola imagen, soporte ARM, pensado para uso personal/home-lab.
   <https://bitwarden.com/help/install-on-premise-linux/> ·
   <https://bitwarden.com/help/install-and-deploy-lite/>
-- Both need a free **installation ID + key** from <https://bitwarden.com/host/>.
-- In lite, events logging, SSO and SCIM are disabled by default (env vars); they
-  are Teams/Enterprise features anyway.
-- 2FA **free for all**: authenticator app (TOTP), FIDO2 WebAuthn, email. Premium:
-  YubiKey OTP, Duo. <https://bitwarden.com/help/setup-two-step-login/>
-- Bitwarden **event logs** (in-vault activity audit) are Teams/Enterprise only.
-  <https://bitwarden.com/help/event-logs/> → Our audit relies on infrastructure
-  logs instead (identity log, proxy access log, fail2ban, journald).
-- Identity log line for failures: `[WRN] Failed login attempt, 2FA invalid.`
-  (standard deployment path `bwdata/logs/identity/Identity/*.txt`).
+- Ambos necesitan un **ID y una clave de instalación** gratuitos de
+  <https://bitwarden.com/host/>.
+- En lite, el registro de eventos, SSO y SCIM vienen desactivados por defecto
+  (variables de entorno); de todos modos son funciones de Teams/Enterprise.
+- 2FA **gratis para todos**: app autenticadora (TOTP), FIDO2 WebAuthn, email.
+  Premium: YubiKey OTP, Duo. <https://bitwarden.com/help/setup-two-step-login/>
+- Los **registros de eventos** de Bitwarden (auditoría de actividad en la bóveda)
+  son solo de Teams/Enterprise. <https://bitwarden.com/help/event-logs/> →
+  Nuestra auditoría se basa en los logs de infraestructura (log de identidad, log
+  de acceso del proxy, fail2ban, journald).
+- Línea del log de identidad para fallos: `[WRN] Failed login attempt, 2FA invalid.`
+  (ruta en el despliegue estándar: `bwdata/logs/identity/Identity/*.txt`).
 
-## 6. Alternatives research (feeds report section 4)
+## 6. Investigación de alternativas (insumo para la sección 4 del informe)
 
 ### 6.1 Bitwarden lite vs Vaultwarden
 
-| Feature | Bitwarden lite | Vaultwarden |
+| Característica | Bitwarden lite | Vaultwarden |
 |---|---|---|
-| Vendor | Bitwarden Inc. (official) | Independent community project, "not associated with Bitwarden, Inc." (formerly bitwarden_rs) |
-| Clients | Official Bitwarden apps | Same official Bitwarden apps (reimplements the server API in Rust) |
-| Vault, zero-knowledge encryption, generator, passkeys | Free | Free |
-| 2FA TOTP / FIDO2 WebAuthn / email | Free | Free |
-| 2FA YubiKey OTP / Duo | Premium | Free |
-| Integrated authenticator (store site TOTP seeds) | Premium | Free |
-| Encrypted file attachments | Premium | Free |
-| Emergency access | Premium | Free |
-| Organization event logs | Teams/Enterprise | Free |
-| Admin panel | Limited | Included |
-| Security audits | Third-party audits published by Bitwarden | No formal audit mentioned; disclaims liability for data loss |
+| Proveedor | Bitwarden Inc. (oficial) | Proyecto comunitario independiente, "no asociado con Bitwarden, Inc." (antes bitwarden_rs) |
+| Clientes | Apps oficiales de Bitwarden | Las mismas apps oficiales (reimplementa la API del servidor en Rust) |
+| Bóveda, cifrado zero-knowledge, generador, passkeys | Gratis | Gratis |
+| 2FA TOTP / FIDO2 WebAuthn / email | Gratis | Gratis |
+| 2FA YubiKey OTP / Duo | Premium | Gratis |
+| Autenticador integrado (guardar semillas TOTP de sitios) | Premium | Gratis |
+| Adjuntos cifrados | Premium | Gratis |
+| Acceso de emergencia | Premium | Gratis |
+| Registros de eventos de organización | Teams/Enterprise | Gratis |
+| Panel de administración | Limitado | Incluido |
+| Auditorías de seguridad | Auditorías de terceros publicadas por Bitwarden | No menciona auditorías formales; se desliga de la pérdida de datos |
 
-Bitwarden Premium: USD 19.80/year (Families USD 47.88/year, 6 users); for
-self-hosted it is enabled by uploading a purchased license.
+Bitwarden Premium: USD 19,80/año (Families USD 47,88/año, 6 usuarios); en
+autoalojado se habilita subiendo una licencia comprada.
 <https://bitwarden.com/pricing/> · <https://github.com/dani-garcia/vaultwarden>
 
-Recent Vaultwarden CVEs (good discussion material; Bitwarden has had CVEs too —
-the point is audit process, not perfection):
+CVE recientes de Vaultwarden (buen material de discusión; Bitwarden también tuvo
+CVE — el punto es el proceso de auditoría, no la perfección):
 
-- **CVE-2025-24365** — broken access control: an authenticated user could obtain
-  owner rights over another organization on the same instance. Fixed in 1.33.0.
-  <https://nvd.nist.gov/vuln/detail/CVE-2025-24365>
-- **CVE-2026-27801** — 2FA bypass on protected actions (faulty rate limiting).
-  Fixed in 1.35.0. <https://nvd.nist.gov/vuln/detail/CVE-2026-27801>
+- **CVE-2025-24365** — control de acceso roto: un usuario autenticado podía
+  obtener permisos de propietario sobre otra organización de la misma instancia.
+  Corregido en 1.33.0. <https://nvd.nist.gov/vuln/detail/CVE-2025-24365>
+- **CVE-2026-27801** — evasión del 2FA en acciones protegidas (limitación de
+  intentos defectuosa). Corregido en 1.35.0.
+  <https://nvd.nist.gov/vuln/detail/CVE-2026-27801>
 
-### 6.2 Security argument for the defense (agreed reasoning)
+### 6.2 Argumento de seguridad para la defensa (razonamiento acordado)
 
-- Vault confidentiality does **not** depend on the server implementation:
-  encryption/decryption happens in the official clients in both cases; a stolen
-  database yields ciphertext either way.
-- The server **does** enforce authentication, 2FA and authorization, and it serves
-  the web vault code. Server bugs (like the CVEs above) bypass those controls
-  regardless of our configuration → "open source" ≠ "audited".
-- In this deployment the exposure is low because only enrolled WireGuard peers can
-  reach the server and there is a single user. The choice is defensible **because
-  of defense in depth**, not because the software origin is irrelevant.
-  Patching is mandatory either way.
+- La confidencialidad de la bóveda **no** depende de la implementación del
+  servidor: el cifrado y descifrado ocurren en los clientes oficiales en ambos
+  casos; una base robada da texto cifrado de cualquier forma.
+- El servidor **sí** aplica la autenticación, el 2FA y la autorización, y sirve el
+  código del web vault. Los bugs del servidor (como los CVE anteriores) saltean
+  esos controles sin importar nuestra configuración → "código abierto" ≠
+  "auditado".
+- En este despliegue la exposición es baja porque solo los peers WireGuard
+  enrolados llegan al servidor y hay un único usuario. La elección es defendible
+  **gracias a la defensa en profundidad**, no porque el origen del software sea
+  irrelevante. Aplicar parches es obligatorio en cualquier caso.
 
 ### 6.3 KeePassXC
 
-File-based (local encrypted KDBX database, synced e.g. with Syncthing), no server.
-Supports offline editing — the one thing a self-hosted server cannot offer when it
-is switched off (§7). Not suitable for the project's goal (securing a server), but
-the right comparison point for the availability trade-off.
+Basado en archivo (base KDBX cifrada local, sincronizada p. ej. con Syncthing),
+sin servidor. Permite editar sin conexión — justo lo que un servidor autoalojado
+no puede ofrecer cuando está apagado (§7). No sirve para el objetivo del proyecto
+(asegurar un servidor), pero es el punto de comparación correcto para el
+compromiso de disponibilidad.
 
-### 6.4 Migration path (Bitwarden lite → Vaultwarden)
+### 6.4 Camino de migración (Bitwarden lite → Vaultwarden)
 
-Verified in <https://bitwarden.com/help/export-your-data/>:
+Verificado en <https://bitwarden.com/help/export-your-data/>:
 
-1. Export as **`.json` (Encrypted, Password-protected)** or `.zip` (includes
-   attachments). **Never "Account-restricted"**: it only imports into the same
-   account. Avoid leaving plaintext `.json`/`.csv` exports around.
-2. Swap the vault container; create the account; import.
-3. Re-enable 2FA (account settings are not exported).
-4. Clients keep the same server URL.
+1. Exportar como **`.json` (Encrypted, Password-protected)** o `.zip` (incluye
+   adjuntos). **Nunca "Account-restricted"**: solo se importa en la misma cuenta.
+   No dejar exportaciones `.json`/`.csv` en texto plano.
+2. Cambiar el contenedor de la bóveda; crear la cuenta; importar.
+3. Reactivar el 2FA (la configuración de la cuenta no se exporta).
+4. Los clientes mantienen la misma URL del servidor.
 
-Not exported: trash, Sends, organization data (separate export). Passkeys are
-included (those created before 2024.3.1 should not be used as long-term backups).
+No se exporta: papelera, Sends, datos de organizaciones (exportación aparte). Las
+passkeys sí se incluyen (las creadas antes de 2024.3.1 no deberían usarse como
+respaldo a largo plazo).
 
-## 7. Daily-use constraints (server not always on)
+## 7. Restricciones de uso diario (servidor no siempre encendido)
 
-Verified in <https://bitwarden.com/help/using-bitwarden-offline/>:
+Verificado en <https://bitwarden.com/help/using-bitwarden-offline/>:
 
-| With the notebook off | Works? |
+| Con la notebook apagada | ¿Funciona? |
 |---|---|
-| View passwords | Yes — clients cache the encrypted vault |
-| Autofill | Yes |
-| Save new / edit items | **No** — offline vault is read-only |
-| Log in on a new device | No |
-| Indefinite offline use | No — offline sessions expire after 30 days (browser/desktop), 90 days (mobile) |
+| Ver contraseñas | Sí — los clientes guardan en caché la bóveda cifrada |
+| Autocompletar | Sí |
+| Guardar ítems nuevos / editar | **No** — la bóveda sin conexión es de solo lectura |
+| Iniciar sesión en un dispositivo nuevo | No |
+| Uso sin conexión indefinido | No — las sesiones sin conexión vencen a los 30 días (navegador/escritorio) y 90 días (móvil) |
 
-Community reports of apps logging out when the server is unreachable — test it.
-Mitigations: keep the notebook on while at home (low consumption; battery acts as
-UPS), WireGuard always-on on the phone, **regular backups** (losing the notebook
-without a backup loses the vault). Future idea: use `bw` CLI to inject secrets into
-the owner's dev projects instead of plaintext `.env` files.
+Hay reportes de la comunidad de apps que cierran sesión cuando el servidor no
+responde — probarlo. Mitigaciones: dejar la notebook encendida en casa (bajo
+consumo; la batería hace de UPS), WireGuard siempre activo en el celular,
+**respaldos periódicos** (perder la notebook sin respaldo es perder la bóveda).
+Idea futura: usar la CLI `bw` para inyectar secretos en los proyectos de
+desarrollo del responsable en lugar de archivos `.env` en texto plano.
 
-## 8. Open items to validate in the lab
+## 8. Pendientes a validar en el laboratorio
 
-- [ ] **Log path in Bitwarden lite** (not documented; standard path above does
-      not apply). Mount logs to the host so fail2ban can read them.
-- [ ] **Does the identity log include the client IP?** Community reports say some
-      versions omit it. If so, fail2ban must read the **Caddy access log**
-      instead (HTTP 400 on `POST /identity/connect/token`). Reference:
-      <https://github.com/movcmpret/bitwarden-fail2ban>
-- [ ] Client IP seen behind Caddy + WireGuard (must be the real peer IP, not the
-      proxy's), and that fail2ban bans on the right chain for Docker traffic
-      (`DOCKER-USER`) rather than `INPUT`.
-- [ ] TLS certificate strategy for a VPN-only hostname (internal CA via Caddy
-      `tls internal` and installing the root on clients, or another approach).
-      Document the trust-chain implications.
-- [ ] University Wi-Fi may isolate clients or block UDP → **phone hotspot as
-      backup network** for the demo. Test before exam day.
+- [x] **Ruta de logs en Bitwarden lite:** `/var/log/bitwarden` (compose del repo
+      oficial), montada en el host. Falta inspeccionar el contenido.
+- [x] **IP del cliente / fuente para fail2ban:** decidido por diseño → fail2ban lee
+      el **log de acceso JSON de Caddy** (HTTP 400 en `POST /identity/connect/token`),
+      así no depende del log de identidad. Verificar con `fail2ban-regex`.
+- [x] **Cadena de bloqueo:** Caddy corre con `network_mode: host`, así que ve la IP
+      real del peer y los bloqueos van en `input` (nftables), no en `DOCKER-USER`.
+- [x] **TLS:** Caddy `tls internal`, raíz instalada en los clientes. Ver
+      `docs/arquitectura.md`.
+- [ ] Resolución del nombre en el celular (**iPhone**, `boveda.arys.internal`):
+      iOS no permite editar `hosts` → DNS en 10.8.0.1 anunciado con `DNS =` en
+      el peer de WireGuard.
+- [ ] Instalar la raíz de Caddy en el iPhone como perfil y activar la
+      confianza total (Ajustes → General → Información → Ajustes de confianza
+      de certificados). Verificar que la app de Bitwarden para iOS la acepte.
+- [ ] El Wi-Fi de la facultad puede aislar clientes o bloquear UDP → **hotspot del
+      celular como red de respaldo** para la demo. Probar antes del examen.
 
-## 9. Draft test plan (validation of controls)
+## 9. Borrador del plan de pruebas (validación de controles)
 
-| # | Control | Test | Expected result |
+Versión detallada: `docs/plan-de-pruebas.md`.
+
+| # | Control | Prueba | Resultado esperado |
 |---|---|---|---|
-| T1 | VPN | Reach the service without and with WireGuard up | No response without VPN; works with VPN |
-| T2 | Firewall | Port scan of the notebook from the LAN | Only WireGuard UDP port open |
-| T3 | TLS | Capture traffic (Wireshark/tcpdump) during login | Only TLS/WireGuard ciphertext visible |
-| T4 | TLS | Inspect certificate and chain | Valid chain to the configured root |
-| T5 | Zero-knowledge | Inspect the server database | Vault items stored as ciphertext only |
-| T6 | MFA | Login with correct password but no/incorrect 2FA | Access denied; logged |
-| T7 | Brute force | Repeated failed logins from a test client | IP banned by fail2ban; ban recorded in logs |
-| T8 | KDF | Offline guessing on a test vault: weak vs strong master password | Weak recovered quickly; strong infeasible (links to TP7 Part B) |
-| T9 | Device auth | WireGuard peer with unknown key tries to connect | Handshake rejected |
-| T10 | Backup | Backup and restore of the vault | Data recovered intact |
-| T11 | Availability | Stop the server; use mobile/browser clients | Vault readable and autofill works; saving/editing fails (documents §7) |
+| T1 | VPN | Llegar al servicio con y sin WireGuard activo | Sin VPN no responde; con VPN funciona |
+| T2 | Firewall | Escaneo de puertos de la notebook desde la LAN | Solo el puerto UDP de WireGuard abierto |
+| T3 | TLS | Capturar tráfico (Wireshark/tcpdump) durante un login | Solo se ve texto cifrado TLS/WireGuard |
+| T4 | TLS | Inspeccionar el certificado y la cadena | Cadena válida hasta la raíz configurada |
+| T5 | Zero-knowledge | Inspeccionar la base del servidor | Ítems guardados solo como texto cifrado |
+| T6 | MFA | Login con la contraseña correcta y sin 2FA o con 2FA incorrecto | Acceso denegado; queda registrado |
+| T7 | Fuerza bruta | Logins fallidos repetidos desde un cliente de prueba | IP bloqueada por fail2ban; bloqueo registrado en los logs |
+| T8 | KDF | Adivinanza offline sobre una bóveda de prueba: contraseña maestra débil vs fuerte | La débil se recupera rápido; la fuerte es inviable (se relaciona con el TP7, parte B) |
+| T9 | Autenticación de dispositivos | Un peer WireGuard con clave desconocida intenta conectar | Handshake rechazado |
+| T10 | Respaldo | Respaldo y restauración de la bóveda | Datos recuperados intactos |
+| T11 | Disponibilidad | Detener el servidor; usar los clientes móvil y de navegador | Bóveda legible y autocompletado funcionando; guardar/editar falla (documenta §7) |
 
-Capture evidence (screenshots, command output) for every test → section 7 of the
-report.
+Guardar evidencia (capturas, salidas de comandos) de cada prueba → sección 7 del
+informe.
 
-## 10. Suggested week plan
+## 10. Plan de la semana sugerido
 
-| Day | Work |
+| Día | Trabajo |
 |---|---|
-| 1 | Architecture diagram + repo skeleton (`docker-compose.yml`, `Caddyfile`, `.env.example`, `setup.sh`) |
-| 2 | Bitwarden lite + Caddy/TLS up; create fictional accounts; enable TOTP + passkey |
-| 3 | WireGuard + firewall; fail2ban (resolve open items in §8) |
-| 4 | Run tests T1–T11, collect evidence |
-| 5 | Report: theory sections (crypto, KDF, auth, TLS, WireGuard) + alternatives |
-| 6 | Report: design, implementation, results, limitations, conclusions; send to professors |
-| 7 | Demo rehearsal (with hotspot), defense Q&A prep |
+| 1 | Diagrama de arquitectura + esqueleto del repo (`docker-compose.yml`, `Caddyfile`, `.env.example`, `setup.sh`) |
+| 2 | Bitwarden lite + Caddy/TLS funcionando; crear cuentas ficticias; activar TOTP + passkey |
+| 3 | WireGuard + firewall; fail2ban (resolver los pendientes de §8) |
+| 4 | Ejecutar las pruebas T1–T11, juntar evidencia |
+| 5 | Informe: secciones teóricas (criptografía, KDF, autenticación, TLS, WireGuard) + alternativas |
+| 6 | Informe: diseño, implementación, resultados, limitaciones, conclusiones; enviar a los profesores |
+| 7 | Ensayo de la demo (con hotspot), preparación de preguntas para la defensa |
 
-## 11. Repository conventions
+## 11. Convenciones del repositorio
 
-- **Secrets never committed:** `.env`, installation key, WireGuard private keys,
-  TLS keys, database, backups. Commit `*.example` templates only (see
-  `.gitignore`). Keys are generated on the notebook.
-- Host-level setup (Docker, WireGuard, fail2ban, firewall) is scripted in
-  `setup.sh` (needs `sudo`).
-- Code, configs, comments and commit messages in **English**; conventional
-  commits; **no AI attribution lines**.
-- The **report and the demo are in Spanish** (neutral, professional).
-- Course material for reference lives in the owner's other repo
+- **Nunca se suben secretos:** `.env`, clave de instalación, claves privadas de
+  WireGuard, claves TLS, base de datos, respaldos. Solo se suben plantillas
+  `*.example` (ver `.gitignore`). Las claves se generan en la notebook.
+- La configuración del host (Docker, WireGuard, fail2ban, firewall) está
+  automatizada en `setup.sh` (necesita `sudo`).
+- Código, configuraciones, comentarios, documentación del repo y mensajes de
+  commit en **español** (cambiado el 2026-12-09); conventional commits; **sin
+  líneas de atribución a IA**.
+- El **informe y la demo son en español** (neutro, profesional).
+- El material de la materia para consulta está en el otro repo del responsable,
   `franwe-jpg/laboratorios-RyA` (`docs/u05`–`u08`): firewall/IDS/IPS (U5),
-  cryptography incl. TLS and WireGuard (U6), authentication incl. Argon2, TOTP,
-  passkeys (U7), monitoring/syslog (U8).
+  criptografía incl. TLS y WireGuard (U6), autenticación incl. Argon2, TOTP,
+  passkeys (U7), monitoreo/syslog (U8).
 
-## 12. Next step
+## 12. Próximo paso
 
-Design the architecture and finalize the test plan, then create the repo
-skeleton (Day 1).
+**Día 1 terminado** (arquitectura, plan de pruebas, esqueleto del repo).
+
+**Día 2 terminado (2026-12-09):**
+- `setup.sh` ejecutado: WireGuard (`wg0` 10.8.0.1), firewall `inet arys`,
+  fail2ban y contenedores en marcha. Caddy escucha solo en 10.8.0.1:443.
+- Logs legibles sin sudo vía grupo `adm` (journald + `/var/log/caddy` 0640).
+- Cuenta de prueba principal con contraseña fuerte y **TOTP** (Google
+  Authenticator). Cuenta débil para T8 sin 2FA.
+- **Passkey:** no desde la notebook (no hay autenticador y el responsable no
+  quiere usar Bluetooth). El iPhone tiene **Face ID**: la passkey se puede
+  registrar desde el propio iPhone una vez conectado a la VPN. Si no se hace,
+  se explica en la teoría y va a Limitaciones.
+- El celular de pruebas es un **iPhone**.
+- Borrador informal de explicaciones en `docs/borrador.md` (se exporta a
+  `docs/borrador.odt`).
+
+Pendiente del día 2: `globalSettings__disableUserRegistration=true` en `.env` y
+`sudo docker compose up -d`.
+
+**Sigue el día 3:** WireGuard en el iPhone (`scripts/agregar-peer.sh`), DNS en
+la VPN para resolver `boveda.arys.internal`, raíz de la CA en el iPhone,
+verificar el firewall y fail2ban (`fail2ban-regex`, pendientes de §8).
