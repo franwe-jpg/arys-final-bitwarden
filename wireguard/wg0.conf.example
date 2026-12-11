@@ -1,0 +1,17 @@
+# /etc/wireguard/wg0.conf del servidor. setup.sh lo genera con claves nuevas;
+# esta plantilla solo muestra la forma. Nunca subir el archivo real.
+
+[Interface]
+Address    = 10.8.0.1/24
+ListenPort = 51820
+PrivateKey = <clave privada del servidor>
+
+# Sin reenvío ni NAT: la VPN sirve únicamente para llegar a este host
+# (10.8.0.1). Los peers no salen a internet por el túnel.
+
+# Un bloque por dispositivo, agregado con scripts/agregar-peer.sh:
+[Peer]
+# celular
+PublicKey    = <clave pública del dispositivo>
+PresharedKey = <clave precompartida>
+AllowedIPs   = 10.8.0.2/32

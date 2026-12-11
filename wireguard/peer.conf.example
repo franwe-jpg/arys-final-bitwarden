@@ -1,0 +1,14 @@
+# Configuración de un dispositivo cliente (la genera scripts/agregar-peer.sh).
+
+[Interface]
+PrivateKey = <clave privada del dispositivo>
+Address    = 10.8.0.2/32
+
+[Peer]
+PublicKey    = <clave pública del servidor>
+PresharedKey = <clave precompartida>
+# IP de la notebook en la red actual (casa, hotspot, facultad).
+Endpoint     = 192.168.1.47:51820
+# Túnel dividido: por la VPN solo pasa el tráfico hacia el servidor.
+AllowedIPs   = 10.8.0.1/32
+PersistentKeepalive = 25

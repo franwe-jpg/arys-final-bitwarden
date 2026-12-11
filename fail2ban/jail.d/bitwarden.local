@@ -1,0 +1,19 @@
+[bitwarden-caddy]
+enabled   = true
+filter    = bitwarden-caddy
+logpath   = /var/log/caddy/access.log
+backend   = auto
+
+# Caddy corre en la red del host → el bloqueo va en INPUT (nftables).
+banaction = nftables-multiport
+port      = 443
+protocol  = tcp
+
+# 5 fallos en 10 minutos → 1 hora de bloqueo.
+# (Un login correcto con 2FA cuenta como 1 fallo; ver el filtro.)
+maxretry  = 5
+findtime  = 10m
+bantime   = 1h
+
+# No se ignora la subred de la VPN: los clientes legítimos también entran por ahí.
+ignoreip  = 127.0.0.1/8 ::1

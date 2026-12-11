@@ -1,0 +1,36 @@
+#!/usr/sbin/nft -f
+# Firewall del host. Tabla propia: no usa "flush ruleset", así que no borra
+# las reglas de Docker ni las de fail2ban.
+#
+# Política: todo lo entrante se descarta salvo
+#   - WireGuard (UDP 51820) desde cualquier interfaz
+#   - HTTPS (TCP 443) y solo por la interfaz wg0
+# El tráfico saliente no se filtra.
+
+table inet arys
+delete table inet arys
+
+table inet arys {
+	chain input {
+		# Prioridad filter+10: fail2ban (prioridad -1) descarta antes.
+		type filter hook input priority filter + 10; policy drop;
+
+		ct state established,related accept
+		ct state invalid drop
+		iifname "lo" accept
+
+		# ICMP de diagnóstico; ICMPv6 es necesario para NDP (IPv6).
+		meta l4proto { icmp, ipv6-icmp } accept
+		# Respuestas DHCPv6.
+		ip6 saddr fe80::/10 udp dport 546 accept
+
+		# Túnel WireGuard: el único servicio visible en la red.
+		udp dport 51820 accept comment "wireguard"
+
+		# Bóveda: solo a través del túnel.
+		iifname "wg0" tcp dport 443 accept comment "boveda via vpn"
+
+		# Registro (limitado) de lo descartado, para evidencias.
+		limit rate 10/minute log prefix "arys-drop: " level info
+	}
+}
