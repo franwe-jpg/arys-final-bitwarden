@@ -50,7 +50,7 @@ flowchart LR
 ## Flujo de un login
 
 1. La app arma el túnel WireGuard: handshake Noise IK con claves Curve25519 y PSK.
-2. Dentro del túnel abre HTTPS a `boveda.arys.internal` (10.8.0.1:443). Caddy presenta un certificado de su CA interna y el cliente lo valida contra la raíz instalada.
+2. Dentro del túnel abre HTTPS a `boveda.arys.internal` desde la notebook, o directamente a `10.8.0.1` desde el celular (10.8.0.1:443 en los dos casos). Caddy presenta un certificado de su CA interna y el cliente lo valida contra la raíz instalada.
 3. El cliente deriva la clave maestra con un KDF (PBKDF2 o Argon2id) a partir de la contraseña maestra y el email. Al servidor manda solo un **hash de autenticación** derivado de esa clave, nunca la contraseña.
 4. Caddy registra el `POST /identity/connect/token` y lo reenvía a Bitwarden por 127.0.0.1:8080.
 5. Bitwarden compara el hash y pide el segundo factor (TOTP o FIDO2). Si todo es correcto, emite el token y entrega la *protected symmetric key* y los ítems, todo cifrado.
@@ -75,12 +75,13 @@ flowchart LR
 - **VPN de túnel dividido sin reenvío.** `AllowedIPs = 10.8.0.1/32` en los clientes y sin `ip_forward` en el host: la VPN da acceso al servidor y a nada más.
 - **PresharedKey en cada peer.** Agrega una capa simétrica al handshake, una protección frente a un futuro adversario cuántico que es opcional en WireGuard.
 - **CA interna de Caddy (`tls internal`).** El nombre `.internal` no es público, así que no puede haber un certificado de Let's Encrypt. La cadena queda raíz (larga duración) → intermedia (7 días) → hoja (12 h), con renovación automática. La raíz se instala a mano en cada cliente: es el ancla de confianza.
+- **El celular entra por IP, sin DNS.** iOS no deja editar `hosts`, y la app de WireGuard para iOS manda *todas* las consultas DNS al servidor del túnel: con un DNS en 10.8.0.1, si la notebook está apagada el celular se queda sin navegación. Por eso el sitio tiene dos direcciones (`{$VAULT_HOST}, {$WG_SERVER_IP}`) y Caddy emite también un certificado con la IP como SAN; `default_sni` le da ese certificado a quien entra por IP sin mandar SNI. El túnel del celular no lleva `DNS =` y puede quedar siempre activo. Costo: WebAuthn exige un dominio, así que desde el celular no hay passkey (queda TOTP).
 - **SQLite.** Un solo usuario: no hace falta un servidor de base de datos, y el respaldo se reduce a un archivo.
 
 ## Pendientes a resolver en el laboratorio
 
-- **Resolución del nombre `boveda.arys.internal` en los clientes.** En la notebook sirve `/etc/hosts`, pero el celular no lo permite. Opciones: un DNS mínimo en 10.8.0.1 anunciado con `DNS =` en el peer, o usar la IP con un certificado que la incluya.
-- **¿La app de Bitwarden para iOS acepta la CA instalada en el iPhone?** En iOS, una raíz instalada como perfil y con confianza total activada vale para todas las apps. Verificarlo en el día 3.
-- **Endpoint WireGuard variable.** La IP de la notebook cambia entre la casa, el hotspot y la facultad, así que el peer tiene que editarse o generarse para cada red.
+- ~~Resolución del nombre en los clientes.~~ Resuelto: la notebook usa `/etc/hosts` y el celular entra por IP (ver *Decisiones de diseño*).
+- ~~¿La app de Bitwarden para iOS acepta la CA instalada en el iPhone?~~ Sí: con la raíz instalada como perfil y la confianza total activada, Safari y la app la aceptan sin advertencias.
+- **Endpoint WireGuard variable.** La IP de la notebook cambia entre la casa, el hotspot y la facultad, así que el `Endpoint` del peer tiene que editarse para cada red. En casa se fija con una reserva DHCP en el router (la Wi-Fi usa la MAC de fábrica).
 - **Orden de arranque.** Caddy se enlaza a 10.8.0.1: si arranca antes que `wg0`, falla y Docker lo reintenta (`restart: unless-stopped`). Verificar que se recupere solo al reiniciar.
-- **Confirmar el código HTTP** de una contraseña incorrecta y de un 2FA incorrecto (se espera 400 en ambos), y que un login correcto con 2FA suma un único 400.
+- **Confirmar el código HTTP** de una contraseña incorrecta y de un 2FA incorrecto (se espera 400 en ambos). Ya confirmado: un login correcto con 2FA suma un único 400 (login desde el iPhone: 400 y después 200).

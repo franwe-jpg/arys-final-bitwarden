@@ -216,14 +216,27 @@ desarrollo del responsable en lugar de archivos `.env` en texto plano.
       real del peer y los bloqueos van en `input` (nftables), no en `DOCKER-USER`.
 - [x] **TLS:** Caddy `tls internal`, raíz instalada en los clientes. Ver
       `docs/arquitectura.md`.
-- [ ] Resolución del nombre en el celular (**iPhone**, `boveda.arys.internal`):
-      iOS no permite editar `hosts` → DNS en 10.8.0.1 anunciado con `DNS =` en
-      el peer de WireGuard.
-- [ ] Instalar la raíz de Caddy en el iPhone como perfil y activar la
-      confianza total (Ajustes → General → Información → Ajustes de confianza
-      de certificados). Verificar que la app de Bitwarden para iOS la acepte.
+- [x] Resolución del nombre en el celular (**iPhone**): **se descartó el DNS**.
+      La app de WireGuard para iOS manda *todas* las consultas al DNS del
+      túnel, así que con la notebook apagada el iPhone se quedaría sin
+      navegación. El iPhone entra **por IP**: `https://10.8.0.1`. Caddy sirve el
+      mismo sitio con las dos direcciones (`{$VAULT_HOST}, {$WG_SERVER_IP}`) y
+      emite un certificado con la IP como SAN; `default_sni` cubre a los
+      clientes que entran por IP sin mandar SNI. Contra: **sin passkey en el
+      iPhone** (WebAuthn exige un dominio). El 2FA queda en TOTP.
+- [x] Raíz de Caddy instalada en el iPhone como perfil (huella SHA-256
+      verificada a mano: `1D:9C:42:8F…4F:64:B5:15`) y con confianza total. Safari
+      y la app de Bitwarden para iOS la aceptan sin advertencias.
+- [x] Login desde la app de iOS por la VPN: en el log de Caddy queda un `400`
+      (pide el segundo factor) y un `200`. Un login correcto con 2FA suma un
+      único 400 para fail2ban, como se esperaba.
+- [ ] **Reserva DHCP** en el router de casa para la notebook (MAC de fábrica
+      `e8:f4:08:13:4c:73` → `192.168.1.47`). Si la IP cambia, el `Endpoint` del
+      túnel del iPhone queda apuntando a la vieja y no hay handshake.
 - [ ] El Wi-Fi de la facultad puede aislar clientes o bloquear UDP → **hotspot del
-      celular como red de respaldo** para la demo. Probar antes del examen.
+      celular como red de respaldo** para la demo. Probar antes del examen. En
+      otra red la notebook tiene otra IP: editar el `Endpoint` del túnel en el
+      iPhone (y agregar ese SSID a la activación a pedido).
 
 ## 9. Borrador del plan de pruebas (validación de controles)
 
@@ -292,9 +305,25 @@ informe.
 - Borrador informal de explicaciones en `docs/borrador.md` (se exporta a
   `docs/borrador.odt`).
 
-Pendiente del día 2: `globalSettings__disableUserRegistration=true` en `.env` y
-`sudo docker compose up -d`.
+Registro de cuentas nuevas deshabilitado
+(`globalSettings__disableUserRegistration=true` en `.env`).
 
-**Sigue el día 3:** WireGuard en el iPhone (`scripts/agregar-peer.sh`), DNS en
-la VPN para resolver `boveda.arys.internal`, raíz de la CA en el iPhone,
-verificar el firewall y fail2ban (`fail2ban-regex`, pendientes de §8).
+**Día 3, iPhone terminado (2026-12-11):**
+- Peer `iphone` → `10.8.0.2` con `agregar-peer.sh` (QR). Handshake verificado
+  con `wg show`.
+- Sin DNS en el túnel: el iPhone usa `https://10.8.0.1` (ver §8). Cambio en
+  `caddy/Caddyfile`.
+- Raíz de la CA instalada en el iPhone; app de Bitwarden configurada como
+  autoalojada en `https://10.8.0.1`, login con la cuenta de prueba principal
+  (contraseña maestra + TOTP).
+- Activación a pedido del túnel: **solo Wi-Fi, solo el SSID de casa**. Con
+  datos móviles el `Endpoint` (IP privada) no es alcanzable.
+- Notificaciones push **rechazadas** en la app: en iOS pasarían por el relay de
+  Bitwarden Inc. y Apple. La app sincroniza al abrirse.
+- Autocompletado de iOS activado. Probado con un ítem ficticio
+  (`https://github.com/login`): lo sugiere en ese dominio, no en otro
+  (`gitlab.com`), y el ítem creado desde el iPhone aparece en el web vault de la
+  notebook.
+
+**Sigue:** reserva DHCP en el router, verificar el firewall y fail2ban
+(`fail2ban-regex`), y las pruebas T1–T11.
