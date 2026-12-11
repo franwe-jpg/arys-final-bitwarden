@@ -11,10 +11,21 @@
 	# La CA interna no se instala en el contenedor; el certificado raíz
 	# se distribuye a mano a los clientes (ver docs/arquitectura.md).
 	skip_install_trust
+
+	# Quien entra por IP no manda SNI (el nombre del sitio en el saludo TLS).
+	# Sin SNI, Caddy entrega el certificado de la IP del túnel.
+	default_sni {$WG_SERVER_IP}
 }
 
-{$VAULT_HOST} {
+# Dos direcciones para el mismo sitio:
+#   - el nombre, para la notebook (se resuelve con /etc/hosts);
+#   - la IP del túnel, para el celular. iOS no deja editar hosts y un DNS
+#     dentro del túnel le capturaría todas las consultas: con la notebook
+#     apagada se quedaría sin navegación. Por IP no hace falta DNS.
+#     Contra: WebAuthn/passkeys exigen un dominio, por IP no funcionan.
+{$VAULT_HOST}, {$WG_SERVER_IP} {
 	# Certificado emitido por la CA local de Caddy (raíz → intermedia → hoja).
+	# Para la IP, el certificado la lleva como "IP SAN".
 	tls internal
 
 	# Log de acceso en JSON: fuente de fail2ban (POST /identity/connect/token).
