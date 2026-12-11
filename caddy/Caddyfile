@@ -1,0 +1,43 @@
+# Proxy inverso TLS delante de Bitwarden lite.
+# Variables tomadas del entorno (docker-compose.yml → .env).
+
+{
+	# Escuchar solo en la interfaz de WireGuard, nunca en la LAN.
+	default_bind {$WG_SERVER_IP}
+
+	# Sin redirección HTTP→HTTPS: el puerto 80 no se usa.
+	auto_https disable_redirects
+
+	# La CA interna no se instala en el contenedor; el certificado raíz
+	# se distribuye a mano a los clientes (ver docs/arquitectura.md).
+	skip_install_trust
+}
+
+{$VAULT_HOST} {
+	# Certificado emitido por la CA local de Caddy (raíz → intermedia → hoja).
+	tls internal
+
+	# Log de acceso en JSON: fuente de fail2ban (POST /identity/connect/token).
+	log {
+		output file /var/log/caddy/access.log {
+			# Legible por el grupo adm (la carpeta es root:adm con setgid).
+			mode 0640
+			roll_size 10MiB
+			roll_keep 5
+		}
+		format json
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+		-Server
+	}
+
+	encode zstd gzip
+
+	reverse_proxy 127.0.0.1:8080 {
+		header_up X-Real-IP {remote_host}
+	}
+}

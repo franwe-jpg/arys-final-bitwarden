@@ -1,0 +1,65 @@
+# Bóveda de contraseñas autoalojada — ARyS
+#
+# Bitwarden lite queda accesible solo en 127.0.0.1:8080 (HTTP plano dentro del host).
+# Caddy corre en la red del host, termina TLS y escucha únicamente en la IP de
+# WireGuard (ver caddy/Caddyfile). Desde la LAN o internet no hay ningún puerto web.
+
+# La salida de los contenedores va a journald: se lee con
+# journalctl CONTAINER_NAME=<nombre>, sin permisos sobre Docker
+# (alcanza con estar en el grupo adm).
+x-logging: &logging
+  driver: journald
+  options:
+    tag: "{{.Name}}"
+
+services:
+  bitwarden:
+    image: ghcr.io/bitwarden/lite:${BW_TAG:-2026.11.0}
+    container_name: bitwarden
+    restart: unless-stopped
+    logging: *logging
+    env_file: .env
+    ports:
+      # Solo loopback: el único cliente es Caddy.
+      - "127.0.0.1:8080:8080"
+    volumes:
+      # Datos: vault.db (SQLite), claves del servidor, adjuntos.
+      - ./data/bitwarden:/etc/bitwarden
+      # Logs montados en el host para que fail2ban pueda leerlos.
+      - /var/log/bitwarden:/var/log/bitwarden
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=768m
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - boveda
+
+  caddy:
+    image: caddy:2
+    container_name: caddy
+    restart: unless-stopped
+    logging: *logging
+    # Red del host: Caddy ve la IP real del peer WireGuard, y fail2ban
+    # bloquea en la cadena INPUT (no hace falta tocar DOCKER-USER).
+    network_mode: host
+    environment:
+      VAULT_HOST: ${VAULT_HOST}
+      WG_SERVER_IP: ${WG_SERVER_IP}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # CA interna, certificados emitidos y estado de Caddy.
+      - ./data/caddy:/data
+      - /var/log/caddy:/var/log/caddy
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  boveda:
+    ipam:
+      config:
+        # Subred fija para poder declararla como proxy confiable (BW_REAL_IPS).
+        - subnet: 172.30.0.0/24

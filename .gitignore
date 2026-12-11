@@ -16,3 +16,9 @@ backups/
 # Editor / OS
 .DS_Store
 *.swp
+
+# Evidencias de pruebas (pueden contener datos sensibles)
+evidencias/
+
+# Archivos de bloqueo de LibreOffice
+.~lock.*#
