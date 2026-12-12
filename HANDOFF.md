@@ -233,6 +233,16 @@ desarrollo del responsable en lugar de archivos `.env` en texto plano.
 - [ ] **Reserva DHCP** en el router de casa para la notebook (MAC de fábrica
       `e8:f4:08:13:4c:73` → `192.168.1.47`). Si la IP cambia, el `Endpoint` del
       túnel del iPhone queda apuntando a la vieja y no hay handshake.
+- [x] **Permisos de `/var/log/bitwarden`:** el log de nginx guarda el token de
+      acceso en la URL del WebSocket y era legible por cualquiera (755/644).
+      Ahora 750 + ACL de lectura para `adm` (`setup.sh`); verificado después de
+      reiniciar el contenedor.
+- [x] **Arranque después de reiniciar la notebook:** wg0, firewall, fail2ban,
+      Caddy y Bitwarden vuelven solos (verificado el 2026-12-12).
+- [ ] **fail2ban puede bloquear a la propia notebook:** `ignoreip` no incluye
+      `10.8.0.1`. Tres errores de login seguidos desde el web vault de la
+      notebook ya suman 3 de los 5 permitidos en 10 minutos. Decidir si se
+      excluye (y explicarlo en T7) o se deja así a propósito.
 - [ ] El Wi-Fi de la facultad puede aislar clientes o bloquear UDP → **hotspot del
       celular como red de respaldo** para la demo. Probar antes del examen. En
       otra red la notebook tiene otra IP: editar el `Endpoint` del túnel en el

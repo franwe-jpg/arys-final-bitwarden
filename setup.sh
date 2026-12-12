@@ -17,9 +17,18 @@ log() { printf '\n==> %s\n' "$*"; }
 
 # Carpetas de logs montadas en los contenedores. /var/log/caddy queda root:adm
 # con setgid: los archivos nuevos heredan el grupo adm y se leen sin sudo.
+#
+# /var/log/bitwarden: el contenedor la pasa a su propio usuario (uid 911) y
+# escribe los archivos con 644. El log de nginx guarda URLs con el token de
+# acceso de la sesión, así que nadie fuera del dueño puede entrar a la carpeta
+# (750). Al grupo adm se le da lectura con una ACL, que sobrevive al chown que
+# hace el contenedor al arrancar; la "d:" es la ACL por defecto, que heredan
+# los archivos nuevos.
 carpetas_logs() {
 	install -d -m 2750 -o root -g adm /var/log/caddy
-	install -d -m 755 /var/log/bitwarden
+	install -d -m 750 /var/log/bitwarden
+	chmod -R o-rwx /var/log/bitwarden
+	setfacl -R -m g:adm:rX -m d:g:adm:rX /var/log/bitwarden
 	touch /var/log/caddy/access.log
 	chgrp adm /var/log/caddy/access.log*
 	chmod 640 /var/log/caddy/access.log*
@@ -32,7 +41,7 @@ paquetes() {
 	log "Instalando paquetes"
 	apt-get update
 	apt-get install -y docker.io docker-compose wireguard-tools fail2ban \
-		nftables sqlite3 qrencode
+		nftables sqlite3 qrencode acl
 	systemctl enable --now docker
 	# No se agrega el usuario al grupo docker: equivale a dar root sin sudo.
 }
