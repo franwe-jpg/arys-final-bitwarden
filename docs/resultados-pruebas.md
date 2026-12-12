@@ -200,9 +200,34 @@ dos `.pcap` (`evidencias/T3/`) para abrir en Wireshark.
 en `t3-wg0.pcap`, `tls.handshake` (ver el ClientHello/ServerHello) y
 `tls.record.version`.
 
+## T8 — Fuerza del KDF (ataque offline) · HECHA (2026-12-12)
+
+**Procedimiento:** `scripts/pruebas/t8-kdf.py` deriva el hash con el mismo
+algoritmo que Bitwarden (PBKDF2-SHA256, 600k, sal = email), mide el costo por
+intento, crackea la cuenta débil por diccionario y estima la fuerte; compara
+PBKDF2 con Argon2id. Simula a un atacante que robó la base (relaciona T5).
+
+**Obtenido (en el i3 del laboratorio):**
+- Costo por intento: PBKDF2 600k = **0,35 s** (~3/s); Argon2id 64MB = **0,17 s**
+  (~6/s) **+ 64 MB de RAM por intento**.
+- Débil `123456789012`: **recuperada en el intento 19 (6,7 s)**. Está en rockyou
+  (puesto 114.294): es una filtración conocida.
+- Fuerte (12 caracteres al azar, 95^12): ~5,9e15 años en esta CPU, ~1,7e10 con
+  una GPU optimista (1e6/s), ~1,7e7 con una granja (1e9/s). La edad del universo
+  es ~1,4e10 años: inviable en todos los casos.
+- Argon2id es *memory-hard*: la GPU no tiene memoria para correr miles de
+  intentos en paralelo, cosa que con PBKDF2 sí puede. En CPU el tiempo por
+  intento es parecido; la ventaja de Argon2id aparece contra GPU/ASIC.
+
+**Conclusión:** el KDF encarece cada intento, pero **solo protege si la
+contraseña no es adivinable**. La débil cae igual porque está en los diccionarios;
+la fuerte es inviable. Es la defensa **offline** (complementa a fail2ban, T7, que
+es la defensa *online*). Se relaciona con el TP7 parte B. **Evidencia:** imagen de
+consola + el script.
+
 ## Resto de pruebas
 
-Pendientes, en la notebook (las corre el responsable con sudo):
+Pendiente (necesita otro equipo en la LAN para escanear la notebook; se puede
+hacer en el aula o con el Android):
 
-- T2 firewall (nmap, idealmente desde otro equipo de la LAN),
-- T8 KDF (crackeo offline con hashcat).
+- T2 firewall (nmap).
