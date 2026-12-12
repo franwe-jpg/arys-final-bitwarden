@@ -1,8 +1,17 @@
 # Resultados de las pruebas
 
 Registro de lo que se fue corriendo. El procedimiento de cada prueba está en
-`plan-de-pruebas.md`. Formato: esperado / obtenido / conclusión. Las capturas y
-salidas completas se guardan aparte (carpeta `evidencias/`, fuera del repo).
+`plan-de-pruebas.md`. Formato: esperado / obtenido / conclusión.
+
+Evidencia: las imágenes de consola (T4, T5, T9, T10) están en
+`docs/img/pruebas/`. Las capturas del iPhone (T1, T6, T11) las tiene el
+responsable fuera del repo (`~/Descargas/temporal/<prueba>/`), porque pueden
+mostrar datos de las cuentas de prueba.
+
+Nota sobre la captura de T1 "sin VPN": se escribió la URL completa
+(`https://10.8.0.1`); Chrome oculta el `https://` en la barra y muestra solo
+`10.8.0.1`. Con la VPN apagada el sitio no carga. La evidencia fuerte de T1 es
+el log de Caddy (sin VPN no hay ningún pedido; con VPN, la ráfaga del web vault).
 
 ## T4 — Cadena de confianza TLS · HECHA (2026-12-12)
 
