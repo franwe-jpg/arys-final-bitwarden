@@ -83,6 +83,6 @@ flowchart LR
 
 - ~~Resolución del nombre en los clientes.~~ Resuelto: la notebook usa `/etc/hosts` y el celular entra por IP (ver *Decisiones de diseño*).
 - ~~¿La app de Bitwarden para iOS acepta la CA instalada en el iPhone?~~ Sí: con la raíz instalada como perfil y la confianza total activada, Safari y la app la aceptan sin advertencias.
-- **Endpoint WireGuard variable.** La IP de la notebook cambia entre la casa, el hotspot y la facultad, así que el `Endpoint` del peer tiene que editarse para cada red. En casa se fija con una reserva DHCP en el router (la Wi-Fi usa la MAC de fábrica).
+- **Endpoint WireGuard variable.** La IP de la notebook cambia entre la casa, el hotspot y la facultad, así que el `Endpoint` del peer tiene que editarse para cada red. No se usa reserva DHCP: se edita el `Endpoint` cuando cambia, y antes del examen se ensaya en el aula.
 - **Orden de arranque.** Caddy se enlaza a 10.8.0.1: si arranca antes que `wg0`, falla y Docker lo reintenta (`restart: unless-stopped`). Verificar que se recupere solo al reiniciar.
 - **Confirmar el código HTTP** de una contraseña incorrecta y de un 2FA incorrecto (se espera 400 en ambos). Ya confirmado: un login correcto con 2FA suma un único 400 (login desde el iPhone: 400 y después 200).

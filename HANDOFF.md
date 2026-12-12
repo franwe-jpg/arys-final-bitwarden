@@ -230,23 +230,28 @@ desarrollo del responsable en lugar de archivos `.env` en texto plano.
 - [x] Login desde la app de iOS por la VPN: en el log de Caddy queda un `400`
       (pide el segundo factor) y un `200`. Un login correcto con 2FA suma un
       único 400 para fail2ban, como se esperaba.
-- [ ] **Reserva DHCP** en el router de casa para la notebook (MAC de fábrica
-      `e8:f4:08:13:4c:73` → `192.168.1.47`). Si la IP cambia, el `Endpoint` del
-      túnel del iPhone queda apuntando a la vieja y no hay handshake.
+- [x] **IP de la notebook en la Wi-Fi:** no se hace reserva DHCP en el router.
+      Si la IP cambia, se edita el `Endpoint` del túnel en el iPhone
+      (`ip -4 -br addr show wlan0` para verla).
 - [x] **Permisos de `/var/log/bitwarden`:** el log de nginx guarda el token de
       acceso en la URL del WebSocket y era legible por cualquiera (755/644).
       Ahora 750 + ACL de lectura para `adm` (`setup.sh`); verificado después de
       reiniciar el contenedor.
 - [x] **Arranque después de reiniciar la notebook:** wg0, firewall, fail2ban,
       Caddy y Bitwarden vuelven solos (verificado el 2026-12-12).
-- [ ] **fail2ban puede bloquear a la propia notebook:** `ignoreip` no incluye
-      `10.8.0.1`. Tres errores de login seguidos desde el web vault de la
-      notebook ya suman 3 de los 5 permitidos en 10 minutos. Decidir si se
-      excluye (y explicarlo en T7) o se deja así a propósito.
+- [x] **fail2ban no excluye a la notebook (decidido):** `ignoreip` no incluye
+      `10.8.0.1`, a propósito. Excluirla dejaría intentos ilimitados a cualquier
+      programa o persona que use la notebook. Costo: 5 errores en 10 minutos
+      bloquean a la propia notebook 1 h (cada login correcto con 2FA suma un
+      400). Desbloqueo: `sudo fail2ban-client set bitwarden-caddy unbanip 10.8.0.1`.
+      En la demo, correr T7 al final o tener el desbloqueo a mano.
 - [ ] El Wi-Fi de la facultad puede aislar clientes o bloquear UDP → **hotspot del
-      celular como red de respaldo** para la demo. Probar antes del examen. En
-      otra red la notebook tiene otra IP: editar el `Endpoint` del túnel en el
-      iPhone (y agregar ese SSID a la activación a pedido).
+      celular como red de respaldo** para la demo. **Plan:** ir al aula del
+      examen unos días antes y probarlo ahí (que el iPhone llegue a la notebook
+      por UDP 51820). En otra red la notebook tiene otra IP: editar el
+      `Endpoint` del túnel en el iPhone (y agregar ese SSID a la activación a
+      pedido, o prender el túnel a mano). El día del examen la IP puede ser
+      otra que la del ensayo: volver a mirarla.
 
 ## 9. Borrador del plan de pruebas (validación de controles)
 
@@ -335,5 +340,5 @@ Registro de cuentas nuevas deshabilitado
   (`gitlab.com`), y el ítem creado desde el iPhone aparece en el web vault de la
   notebook.
 
-**Sigue:** reserva DHCP en el router, verificar el firewall y fail2ban
+**Sigue:** ensayo en el aula del examen, verificar el firewall y fail2ban
 (`fail2ban-regex`), y las pruebas T1–T11.
