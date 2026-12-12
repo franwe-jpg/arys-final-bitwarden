@@ -65,10 +65,31 @@ dispositivos de WireGuard: criptográfica, sin usuario ni contraseña. Un peer n
 enrolado no recibe ni un error (WireGuard es "mudo"), lo que además lo hace
 invisible a un escaneo (se relaciona con T2).
 
+## T10 — Respaldo y restauración · HECHA (2026-12-12)
+
+**Procedimiento:** `backup.sh`, verificar el sha256, borrar un ítem de la base
+para simular una pérdida, `restaurar.sh`, y comparar el estado.
+
+**Obtenido:**
+- Respaldo generado con su `.sha256`; `sha256sum -c` → "La suma coincide".
+- Tras borrar un ítem: 1 ítem (había 2).
+- `restaurar.sh` volvió a verificar el hash (coincide), bajó los contenedores,
+  guardó el estado previo en `data.antes-de-restaurar-*` y levantó todo de nuevo.
+- Después de restaurar: 2 ítems, y el ítem borrado reapareció.
+
+**Conclusión:** el respaldo es consistente y restaurable. El hash detecta
+corrupción antes y durante la restauración, y la copia del estado previo evita
+perder datos si la restauración saliera mal. Cubre la amenaza de "perder la
+notebook sin respaldo = perder la bóveda" (§7 del HANDOFF).
+
+**Nota operativa:** el respaldo contiene claves del servidor → se guarda fuera
+del repo (`backups/` está en `.gitignore`) con permisos 600. Tras confirmar la
+prueba se puede borrar la carpeta `data.antes-de-restaurar-*`.
+
 ## Resto de pruebas
 
 Pendientes. Varias necesitan sudo (las corre el responsable) o el cliente de
 prueba (iPhone / Android):
 
 - T1 VPN, T2 firewall (nmap), T3 captura (tcpdump), T6 MFA, T7 fuerza bruta,
-  T8 KDF, T10 respaldo, T11 disponibilidad.
+  T8 KDF, T11 disponibilidad.
