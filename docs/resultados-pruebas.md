@@ -24,11 +24,30 @@ vida corta de la hoja limita la ventana si se filtrara su clave.
 10.8.0.1`, SAN `IP Address:10.8.0.1`), que es como entra el iPhone; ya verificado
 informalmente que da `0 (ok)`.
 
+## T5 — Zero-knowledge · HECHA (2026-12-12)
+
+**Procedimiento:** abrir `data/bitwarden/vault.db` con `sqlite3` y mirar la
+columna `Data` de `Cipher`. Buscar con `grep` un valor que sí está cargado.
+
+**Obtenido:**
+- Cada campo es una cadena `2.<iv>==|<texto cifrado>|<mac>=`. Ejemplo de una URI:
+  `2.RlsfscufU9rE3QLtebF8xg==|p/+jnO2TXlNaC1/VnQoz…|sJg9fBPUiaQeAmUfjPhZsz…`.
+  El `2.` indica AES-256-CBC + HMAC-SHA256; el `==` del medio es el IV y el final
+  es el MAC.
+- Hasta la **URL del sitio** (`Uri`) y su checksum están cifrados, no solo la
+  contraseña.
+- `grep -c "prueba-arys"` sobre toda la tabla `Cipher` devolvió **0**: el usuario
+  del ítem no aparece en texto plano en ningún lado.
+
+**Conclusión:** el servidor guarda solo texto cifrado. Quien robe `vault.db`
+entero se lleva ruido: ni las contraseñas, ni los usuarios, ni las URLs son
+legibles. Lo único que abre esto es la contraseña maestra (de ahí la importancia
+de T8). Es la prueba directa del zero-knowledge.
+
 ## Resto de pruebas
 
 Pendientes. Varias necesitan sudo (las corre el responsable) o el cliente de
 prueba (iPhone / Android):
 
-- T1 VPN, T2 firewall (nmap), T3 captura (tcpdump), T5 zero-knowledge (sqlite3),
-  T6 MFA, T7 fuerza bruta, T8 KDF, T9 autenticación de dispositivos, T10 respaldo,
-  T11 disponibilidad.
+- T1 VPN, T2 firewall (nmap), T3 captura (tcpdump), T6 MFA, T7 fuerza bruta,
+  T8 KDF, T9 autenticación de dispositivos, T10 respaldo, T11 disponibilidad.
