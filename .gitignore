@@ -22,3 +22,8 @@ evidencias/
 
 # Archivos de bloqueo de LibreOffice
 .~lock.*#
+
+# Informe (entregable, no va al repo)
+docs/informe.*
+# Archivos intermedios .odt
+*.odt
