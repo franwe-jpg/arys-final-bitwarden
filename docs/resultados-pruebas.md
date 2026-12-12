@@ -158,11 +158,31 @@ limitación documentada (HANDOFF §7: la notebook no está encendida 24/7).
 **Evidencia:** capturas del iPhone (ver OK, editar, error al guardar, guardado OK
 tras reconectar).
 
+## T7 — Fuerza bruta y fail2ban · HECHA (2026-12-12)
+
+**Procedimiento:** 6 logins fallidos (contraseña incorrecta) desde la notebook
+(`10.8.0.1` en la VPN) contra `/identity/connect/token`; observar fail2ban y
+luego desbloquear.
+
+**Obtenido:**
+- Intentos: el 1.º no completó (`HTTP 000`) y los otros 5 dieron `400`. fail2ban
+  registró 5 "Found 10.8.0.1" (18:57:04–13).
+- Al 5.º fallo: **Ban 10.8.0.1**. `Currently banned: 1`, y en nftables
+  `elements = { 10.8.0.1 }`.
+- `curl` a la bóveda **estando bloqueada**: `000` (sin respuesta; el firewall
+  descarta el tráfico de esa IP al 443).
+- Tras `unbanip`: `curl` → `200`.
+
+**Conclusión:** fail2ban detecta la fuerza bruta leyendo el log de Caddy y
+bloquea la IP en nftables tras 5 fallos en 10 min; mientras dura el bloqueo esa
+IP no llega al 443. Es la defensa **en vivo**, complementaria del KDF (la defensa
+**offline** de T8). La notebook no está en `ignoreip` a propósito, por eso se
+pudo bloquear a sí misma. **Evidencia:** imagen de consola + log de fail2ban.
+
 ## Resto de pruebas
 
-Pendientes, todas en la notebook (las corre el responsable con sudo):
+Pendientes, en la notebook (las corre el responsable con sudo):
 
 - T2 firewall (nmap, idealmente desde otro equipo de la LAN),
 - T3 captura de tráfico (tcpdump / Wireshark),
-- T7 fuerza bruta (fail2ban),
 - T8 KDF (crackeo offline con hashcat).
