@@ -86,10 +86,25 @@ notebook sin respaldo = perder la bóveda" (§7 del HANDOFF).
 del repo (`backups/` está en `.gitignore`) con permisos 600. Tras confirmar la
 prueba se puede borrar la carpeta `data.antes-de-restaurar-*`.
 
+## T1 — La VPN como única puerta · HECHA (2026-12-12)
+
+**Procedimiento:** desde el iPhone, en Safari (no en la app, para evitar la
+caché), abrir `https://10.8.0.1` con el túnel apagado y luego encendido.
+
+**Obtenido:**
+- Túnel apagado: Safari no puede conectarse al servidor. En el log de Caddy, cero
+  pedidos desde `10.8.0.2` (el anterior era de más de una hora antes).
+- Túnel encendido: carga el login del web vault. En el log aparece la ráfaga
+  desde `10.8.0.2` (wasm, locales, `/api/config` → 200) a las 18:30.
+
+**Conclusión:** sin WireGuard el servicio es inalcanzable (no hay puerto que
+responda en la IP de la LAN); con WireGuard, funciona. La VPN es la única puerta.
+**Evidencia:** capturas del iPhone + líneas del log de Caddy.
+
 ## Resto de pruebas
 
 Pendientes. Varias necesitan sudo (las corre el responsable) o el cliente de
 prueba (iPhone / Android):
 
-- T1 VPN, T2 firewall (nmap), T3 captura (tcpdump), T6 MFA, T7 fuerza bruta,
+- T2 firewall (nmap), T3 captura (tcpdump), T6 MFA, T7 fuerza bruta,
   T8 KDF, T11 disponibilidad.
