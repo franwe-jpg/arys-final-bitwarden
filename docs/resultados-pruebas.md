@@ -225,9 +225,30 @@ la fuerte es inviable. Es la defensa **offline** (complementa a fail2ban, T7, qu
 es la defensa *online*). Se relaciona con el TP7 parte B. **Evidencia:** imagen de
 consola + el script.
 
-## Resto de pruebas
+## T2 — Firewall (escaneo de puertos) · HECHA (2026-12-12)
 
-Pendiente (necesita otro equipo en la LAN para escanear la notebook; se puede
-hacer en el aula o con el Android):
+**Procedimiento:** desde otra notebook (Ubuntu, `192.168.1.50`) en la misma LAN,
+pero **fuera de la VPN**, escanear la notebook servidor (`192.168.1.47`) con nmap.
 
-- T2 firewall (nmap).
+**Obtenido:**
+- `nmap -sS` a 22, 80, 443, 8080 y 51820: **los cinco `filtered`**. Ni el 443 de
+  la bóveda ni el 8080 se ven desde la LAN.
+- `nmap -sS -F` (top 100): **los 100 `filtered`** (no-response).
+- `nmap -sU -p 51820`: **`open|filtered`** (WireGuard no responde sin handshake
+  válido, así que nmap no puede distinguirlo de un puerto filtrado).
+- En el servidor, el firewall registró y descartó el escaneo: los drops subieron
+  de 992 a 1046, con paquetes de `192.168.1.50` a los puertos 22/80/8080/… en
+  `arys-drop` (el log está limitado a ~10/min a propósito, así que es una
+  muestra).
+
+**Conclusión:** desde la red local la notebook no expone **nada**: todo cae en la
+política `drop` del firewall, sin siquiera un RST que confirme que el puerto
+existe. La bóveda (443) solo vive dentro de la VPN. El único indicio es el UDP de
+WireGuard, y aun ese no responde a quien no tiene clave (se relaciona con T9).
+**Evidencia:** imagen de consola (nmap) + los drops del firewall.
+
+## Estado
+
+**Las 11 pruebas (T1–T11) están hechas.** Evidencia: imágenes de consola en
+`docs/img/pruebas/`, capturas del iPhone (T1, T6, T11) y los `.pcap` de T3 fuera
+del repo.
