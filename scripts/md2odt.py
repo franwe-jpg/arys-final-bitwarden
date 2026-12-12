@@ -2,16 +2,21 @@
 """Convierte un Markdown simple a ODT (LibreOffice Writer).
 
 Soporta títulos (#, ##, ###), párrafos, listas con guiones, tablas, bloques de
-código, separadores (---), **negrita**, *cursiva* y `código`.
+código, separadores (---), **negrita**, *cursiva*, `código`, imágenes
+(![alt](ruta)) y una carátula opcional al inicio delimitada por líneas "+++"
+con pares clave: valor (title, course, institution, author, date, note).
 
-Uso: python3 scripts/md2odt.py docs/borrador.md docs/borrador.odt
-Requiere: python3-odf (odfpy).
+Uso: python3 scripts/md2odt.py docs/informe.md docs/informe.odt
+Requiere: python3-odf (odfpy) y, para imágenes, python3-pil (Pillow).
 """
+import os
 import re
 import sys
 
 from odf.opendocument import OpenDocumentText
-from odf.style import (FontFace, ParagraphProperties, Style,
+from odf.draw import Frame, Image
+from odf.style import (FontFace, GraphicProperties, MasterPage, PageLayout,
+                       PageLayoutProperties, ParagraphProperties, Style,
                        TableCellProperties, TextProperties)
 from odf.table import Table, TableCell, TableColumn, TableRow
 from odf.text import H, List, ListItem, P, Span
@@ -23,6 +28,15 @@ origen, destino = sys.argv[1], sys.argv[2]
 doc = OpenDocumentText()
 doc.fontfacedecls.addElement(FontFace(name="Liberation Sans", fontfamily="'Liberation Sans'"))
 doc.fontfacedecls.addElement(FontFace(name="Liberation Mono", fontfamily="'Liberation Mono'"))
+
+# Página A4 con márgenes de 2 cm (17 cm útiles de ancho).
+_pl = PageLayout(name="pl-a4")
+_pl.addElement(PageLayoutProperties(pagewidth="21cm", pageheight="29.7cm",
+                                    margintop="2cm", marginbottom="2cm",
+                                    marginleft="2cm", marginright="2cm",
+                                    printorientation="portrait"))
+doc.automaticstyles.addElement(_pl)
+doc.masterstyles.addElement(MasterPage(name="Standard", pagelayoutname="pl-a4"))
 
 
 def estilo(nombre, familia="paragraph", texto=None, parrafo=None, celda=None, auto=False):
@@ -63,6 +77,88 @@ celda_cab = estilo("CeldaCab", "table-cell", celda={"border": "0.5pt solid #9999
 negrita = estilo("Negrita", "text", texto={"fontweight": "bold"}, auto=True)
 cursiva = estilo("Cursiva", "text", texto={"fontstyle": "italic"}, auto=True)
 mono = estilo("Mono", "text", texto={"fontname": "Liberation Mono", "fontsize": "10pt"}, auto=True)
+foto_centrada = estilo("FotoCentrada", parrafo={"textalign": "center",
+                                               "margintop": "0.3cm", "marginbottom": "0.05cm"})
+pie_img = estilo("PieImagen", texto={"fontname": SANS, "fontsize": "9pt", "fontstyle": "italic",
+                                     "color": "#555555"},
+                 parrafo={"textalign": "center", "margintop": "0.1cm", "marginbottom": "0.4cm"})
+marco_img = estilo("MarcoImagen", "graphic",
+                   celda=None, auto=True)
+marco_img.addElement(GraphicProperties(verticalpos="top", verticalrel="paragraph",
+                                       horizontalpos="center", horizontalrel="paragraph"))
+# Estilos de carátula (párrafos centrados).
+car_titulo = estilo("CarTitulo", texto={"fontname": SANS, "fontsize": "26pt", "fontweight": "bold"},
+                    parrafo={"textalign": "center", "margintop": "5cm", "marginbottom": "0.5cm"})
+car_sub = estilo("CarSub", texto={"fontname": SANS, "fontsize": "13pt"},
+                 parrafo={"textalign": "center", "marginbottom": "0.15cm"})
+car_autor = estilo("CarAutor", texto={"fontname": SANS, "fontsize": "13pt", "fontweight": "bold"},
+                   parrafo={"textalign": "center", "margintop": "2.5cm", "marginbottom": "0.1cm"})
+car_fecha = estilo("CarFecha", texto={"fontname": SANS, "fontsize": "12pt"},
+                   parrafo={"textalign": "center", "marginbottom": "0.1cm"})
+car_nota = estilo("CarNota", texto={"fontname": SANS, "fontsize": "9pt", "fontstyle": "italic",
+                                    "color": "#555555"},
+                  parrafo={"textalign": "center", "margintop": "2cm"})
+salto = estilo("SaltoPagina", parrafo={"breakbefore": "page"}, auto=True)
+
+
+import tempfile
+_tmp_imgs = []
+
+
+def preparar_imagen(real, ancho_cm):
+    """Graba una copia con el DPI justo para que el tamaño nativo sea ancho_cm
+    (así LibreOffice la escala bien y no la recorta). Devuelve (ruta, alto_cm)."""
+    from PIL import Image as PILImage
+    im = PILImage.open(real)
+    w, h = im.size
+    alto_cm = round(ancho_cm * h / w, 2)
+    dpi = round(w / (ancho_cm / 2.54))
+    tmp = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
+    tmp.close()
+    im.save(tmp.name, dpi=(dpi, dpi))
+    _tmp_imgs.append(tmp.name)
+    return tmp.name, alto_cm
+
+
+def insertar_imagen(ruta, alt, ancho_cm=15.5):
+    base = os.path.dirname(os.path.abspath(origen))
+    real = ruta if os.path.isabs(ruta) else os.path.join(base, ruta)
+    if not os.path.exists(real):
+        p = P(stylename=cuerpo)
+        en_linea(p, f"[falta la imagen: {ruta}]")
+        doc.text.addElement(p)
+        return
+    try:
+        src, alto = preparar_imagen(real, ancho_cm)
+    except Exception:
+        src, alto = real, ancho_cm * 0.6
+    href = doc.addPicture(src)
+    p = P(stylename=foto_centrada)
+    f = Frame(stylename=marco_img, width=f"{ancho_cm}cm", height=f"{alto}cm",
+              anchortype="as-char")
+    f.addElement(Image(href=href, type="simple", show="embed", actuate="onLoad"))
+    p.addElement(f)
+    doc.text.addElement(p)
+    if alt:
+        pc = P(stylename=pie_img)
+        en_linea(pc, alt)
+        doc.text.addElement(pc)
+
+
+def caratula(meta):
+    doc.text.addElement(P(stylename=car_titulo, text=meta.get("title", "")))
+    for clave in ("course", "institution"):
+        if meta.get(clave):
+            doc.text.addElement(P(stylename=car_sub, text=meta[clave]))
+    if meta.get("author"):
+        doc.text.addElement(P(stylename=car_autor, text=meta["author"]))
+    if meta.get("professor"):
+        doc.text.addElement(P(stylename=car_fecha, text=meta["professor"]))
+    if meta.get("date"):
+        doc.text.addElement(P(stylename=car_fecha, text=meta["date"]))
+    if meta.get("note"):
+        doc.text.addElement(P(stylename=car_nota, text=meta["note"]))
+    doc.text.addElement(P(stylename=salto))
 
 TOKEN = re.compile(r"(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)")
 
@@ -84,6 +180,17 @@ def en_linea(elemento, texto):
 
 lineas = open(origen, encoding="utf-8").read().splitlines()
 i, parrafo, lista, n_tablas = 0, [], None, 0
+
+# Carátula opcional: bloque "+++" ... "+++" con pares "clave: valor".
+if lineas and lineas[0].strip() == "+++":
+    meta, j = {}, 1
+    while j < len(lineas) and lineas[j].strip() != "+++":
+        if ":" in lineas[j]:
+            k, v = lineas[j].split(":", 1)
+            meta[k.strip()] = v.strip()
+        j += 1
+    caratula(meta)
+    i = j + 1
 
 
 def cerrar_parrafo():
@@ -132,6 +239,9 @@ while i < len(lineas):
         h = H(outlinelevel=nivel, stylename=titulos[nivel])
         en_linea(h, m.group(2))
         doc.text.addElement(h)
+    elif m := re.match(r"^!\[(.*)\]\((.+)\)\s*$", linea):
+        cerrar_parrafo(); lista = None
+        insertar_imagen(m.group(2), m.group(1))
     elif linea.strip() == "---":
         cerrar_parrafo(); lista = None
         doc.text.addElement(P(stylename=separador))
