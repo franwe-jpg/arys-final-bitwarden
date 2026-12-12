@@ -25,7 +25,7 @@ kill "$P1" "$P2" 2>/dev/null; wait 2>/dev/null
 echo
 echo "===================== wlan0 (lo que ve la Wi-Fi) ====================="
 echo "-- Jerarquía de protocolos (todo debería ser WireGuard sobre UDP):"
-tshark -r "$PW" -q -z io,phs 2>/dev/null | sed -n '/Protocol Hierarchy/,/^$/p'
+tshark -r "$PW" -q -z io,phs 2>/dev/null | sed -n '/frame/,/===/p'
 echo "-- ¿Aparece el nombre del sitio (SNI) o algo de HTTP/TLS?"
 n=$(tshark -r "$PW" -Y 'tls || http' 2>/dev/null | wc -l)
 echo "   paquetes TLS/HTTP visibles en wlan0: $n  (debería ser 0)"
@@ -33,7 +33,7 @@ echo "   paquetes TLS/HTTP visibles en wlan0: $n  (debería ser 0)"
 echo
 echo "===================== wg0 (dentro del túnel) ========================="
 echo "-- Jerarquía de protocolos (debería verse TLS sobre TCP):"
-tshark -r "$PG" -q -z io,phs 2>/dev/null | sed -n '/Protocol Hierarchy/,/^$/p'
+tshark -r "$PG" -q -z io,phs 2>/dev/null | sed -n '/frame/,/===/p'
 echo "-- Versión de TLS y SNI del saludo (si se entró por nombre):"
 tshark -r "$PG" -Y 'tls.handshake.type==1' -T fields \
 	-e tls.handshake.version -e tls.handshake.extensions_server_name 2>/dev/null | head -3

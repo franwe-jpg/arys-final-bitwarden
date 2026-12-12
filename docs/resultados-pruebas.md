@@ -179,10 +179,30 @@ IP no llega al 443. Es la defensa **en vivo**, complementaria del KDF (la defens
 **offline** de T8). La notebook no está en `ignoreip` a propósito, por eso se
 pudo bloquear a sí misma. **Evidencia:** imagen de consola + log de fail2ban.
 
+## T3 — Cifrado en tránsito · HECHA (2026-12-12)
+
+**Procedimiento:** capturar a la vez en `wlan0` (la Wi-Fi) y en `wg0` (el túnel)
+con tcpdump mientras el iPhone sincroniza; analizar con tshark / Wireshark.
+
+**Obtenido:**
+- **wlan0:** 56 paquetes, **todos WireGuard** sobre UDP (`eth:ip:udp:wg`), 0 que
+  no lo sean, 0 TLS/HTTP. Los paquetes solo dicen "Transport Data" con contadores
+  (`192.168.1.45 → 192.168.1.47`): contenido opaco.
+- **wg0:** TLS sobre TCP; versión negociada `0x0304` = **TLS 1.3**. Sin SNI en el
+  ClientHello (el iPhone entra por IP, así que ni el nombre del sitio viaja).
+
+**Conclusión:** quien esté en la misma Wi-Fi solo ve WireGuard cifrado: ni el
+sitio, ni el login, ni los datos. Dentro del túnel hay una segunda capa, TLS 1.3.
+Es cifrado en dos capas (WireGuard + TLS). **Evidencia:** imagen de consola + los
+dos `.pcap` (`evidencias/T3/`) para abrir en Wireshark.
+
+**Filtros útiles en Wireshark:** en `t3-wlan0.pcap`, `wireguard` (todo es eso);
+en `t3-wg0.pcap`, `tls.handshake` (ver el ClientHello/ServerHello) y
+`tls.record.version`.
+
 ## Resto de pruebas
 
 Pendientes, en la notebook (las corre el responsable con sudo):
 
 - T2 firewall (nmap, idealmente desde otro equipo de la LAN),
-- T3 captura de tráfico (tcpdump / Wireshark),
 - T8 KDF (crackeo offline con hashcat).
