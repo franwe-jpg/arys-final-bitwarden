@@ -44,10 +44,31 @@ entero se lleva ruido: ni las contraseñas, ni los usuarios, ni las URLs son
 legibles. Lo único que abre esto es la contraseña maestra (de ahí la importancia
 de T8). Es la prueba directa del zero-knowledge.
 
+## T9 — Autenticación de dispositivos · HECHA (2026-12-12)
+
+**Procedimiento:** interfaz de prueba `wgtest` con una clave que el servidor no
+conoce, apuntada a `wg0` por loopback. Se intenta el handshake antes y después
+de registrar esa clave en `wg0`. No se toca el peer del iPhone (script
+autocontenido, con limpieza al salir).
+
+**Obtenido:**
+- Clave del intruso no registrada → `latest handshake: (ninguno)` → **rechazado**.
+  El servidor no responde nada a una clave que no tiene.
+- La misma interfaz, tras registrar la clave en `wg0` → `latest handshake:
+  hace 3 s` → **aceptado**.
+- El peer del iPhone (`I240Ae…`) siguió intacto durante toda la prueba.
+
+**Conclusión:** lo único que decide si un dispositivo entra es que su clave
+pública esté registrada en el servidor; misma interfaz, mismo endpoint, mismo
+todo, y el resultado cambia solo por la clave. Es la autenticación de
+dispositivos de WireGuard: criptográfica, sin usuario ni contraseña. Un peer no
+enrolado no recibe ni un error (WireGuard es "mudo"), lo que además lo hace
+invisible a un escaneo (se relaciona con T2).
+
 ## Resto de pruebas
 
 Pendientes. Varias necesitan sudo (las corre el responsable) o el cliente de
 prueba (iPhone / Android):
 
 - T1 VPN, T2 firewall (nmap), T3 captura (tcpdump), T6 MFA, T7 fuerza bruta,
-  T8 KDF, T9 autenticación de dispositivos, T10 respaldo, T11 disponibilidad.
+  T8 KDF, T10 respaldo, T11 disponibilidad.
