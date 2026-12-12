@@ -101,10 +101,59 @@ caché), abrir `https://10.8.0.1` con el túnel apagado y luego encendido.
 responda en la IP de la LAN); con WireGuard, funciona. La VPN es la única puerta.
 **Evidencia:** capturas del iPhone + líneas del log de Caddy.
 
+**Por qué en el navegador y no en la app:** la app, una vez iniciada la sesión,
+trabaja sobre su caché local y no vuelve a hacer el login completo contra el
+servidor en cada apertura. Para ejercitar de verdad la capa de red (y el 2FA de
+T6) se usa el web vault en `https://10.8.0.1`, que sí contacta al servidor.
+
+## T6 — Segundo factor (2FA) · HECHA (2026-12-12)
+
+**Procedimiento:** desde el iPhone (Chrome, con el túnel activo), login con la
+cuenta principal: contraseña correcta + código TOTP incorrecto, y luego el
+código correcto.
+
+**Obtenido (log de Caddy, 10.8.0.2):** con la contraseña correcta pero sin el
+segundo factor válido, el servidor responde `400` (pide / rechaza el 2FA); con
+el código correcto, `200`. Secuencia observada: varios `400` seguidos de `200`.
+No hubo bloqueo de fail2ban (quedó por debajo de 5 fallos; los `200` posteriores
+lo confirman).
+
+**Conclusión:** la contraseña por sí sola no abre la bóveda: el servidor exige el
+TOTP. Es MFA real (algo que se sabe + algo que se tiene). **Evidencia:** capturas
+del iPhone (rechazo y acceso) + líneas del log.
+
+**Desbloquear ≠ iniciar sesión (importante):** al abrir la app solo pide la
+contraseña maestra, no el TOTP, porque eso es *desbloquear* la caché local (una
+operación del cliente, sin contactar al servidor). El TOTP se exige en el *login
+completo*, que ocurre en el navegador o al enrolar un dispositivo nuevo. Por eso
+la prueba del 2FA se hace en el web vault. (La última captura de T6 es dentro de
+la app, mostrando la sesión ya abierta.)
+
+## T11 — Disponibilidad con el servidor caído · HECHA (2026-12-12)
+
+**Procedimiento:** sincronizar la app, `docker compose stop` (simula la notebook
+apagada), y en la app probar ver, editar y guardar; luego `docker compose start`
+y reintentar.
+
+**Obtenido:**
+- **Ver** la contraseña de GitHub de prueba: funcionó (desde la caché).
+- **Editar** la contraseña localmente: se pudo.
+- **Guardar** con el servidor caído: queda esperando y termina en *"No se puede
+  guardar, se agotó el tiempo de espera"*, con opciones **Reintentar / Cancelar**.
+- Tras **levantar el servidor** y tocar Reintentar: se guardó correctamente.
+
+**Conclusión:** con el servidor caído la bóveda es de **solo lectura**: ver y
+autocompletar andan desde la caché, pero guardar necesita el servidor. El cambio
+no se pierde: queda pendiente y se sincroniza al reconectar. Confirma la
+limitación documentada (HANDOFF §7: la notebook no está encendida 24/7).
+**Evidencia:** capturas del iPhone (ver OK, editar, error al guardar, guardado OK
+tras reconectar).
+
 ## Resto de pruebas
 
-Pendientes. Varias necesitan sudo (las corre el responsable) o el cliente de
-prueba (iPhone / Android):
+Pendientes, todas en la notebook (las corre el responsable con sudo):
 
-- T2 firewall (nmap), T3 captura (tcpdump), T6 MFA, T7 fuerza bruta,
-  T8 KDF, T11 disponibilidad.
+- T2 firewall (nmap, idealmente desde otro equipo de la LAN),
+- T3 captura de tráfico (tcpdump / Wireshark),
+- T7 fuerza bruta (fail2ban),
+- T8 KDF (crackeo offline con hashcat).
