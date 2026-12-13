@@ -340,5 +340,12 @@ Registro de cuentas nuevas deshabilitado
   (`gitlab.com`), y el ítem creado desde el iPhone aparece en el web vault de la
   notebook.
 
-**Sigue:** ensayo en el aula del examen, verificar el firewall y fail2ban
-(`fail2ban-regex`), y las pruebas T1–T11.
+**Días 3–6 terminados (2026-12-12):**
+- Firewall y fail2ban verificados; logs de Bitwarden cerrados a otros usuarios.
+- Pruebas **T1–T11 hechas (11/11)**, con resultado, scripts e imágenes de
+  evidencia en `docs/resultados-pruebas.md` y `docs/img/`.
+- **Informe final** terminado (10 secciones). Es un entregable aparte: vive en
+  `docs/informe.*`, ignorado por git.
+
+**Sigue (lo único pendiente):** el ensayo en el aula del examen, con el hotspot
+como respaldo. Lista de pasos en `docs/dia-aula.md` (ver también §8).
