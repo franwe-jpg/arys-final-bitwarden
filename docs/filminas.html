@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bóveda autoalojada con defensa en profundidad</title>
+<meta name="claude:search" content="Filminas en español, de tema claro y poco texto, para defender un trabajo final sobre un gestor de contraseñas autoalojado (Bitwarden lite) protegido con WireGuard, firewall, TLS, segundo factor y fail2ban. Se navega con las flechas, tiene notas del orador, un diagrama de capas, una un código TOTP en vivo, la lista de pruebas con su evidencia y una guía para la demo desde el celular.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Paleta clara: papel frío, texto azul marino, acento ámbar; verde para lo que funciona, rojo para lo que se frena. */
+  --fondo: #f6f8fb;
+  --fondo-2: #e9eef5;
+  --panel: #ffffff;
+  --linea: #cdd6e3;
+  --texto: #14213d;
+  --texto-2: #52627c;
+  --acento: #c47a00;
+  --acento-2: #8f5700;
+  --ok: #1a8a5f;
+  --mal: #c0392b;
+  --info: #1f6fc5;
+  --display: "Manrope", "Segoe UI", system-ui, sans-serif;
+  --cuerpo: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", "DejaVu Sans Mono", Menlo, monospace;
+  /* Layout: una filmina por pantalla (16:9 escalada), barra abajo, notas del orador en panel deslizante. */
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --fondo: #0f1726; --fondo-2: #182238; --panel: #1d2a44; --linea: #33425f;
+  --texto: #eaf0f8; --texto-2: #a3b2ca; --acento: #f2b134; --acento-2: #ffd27a;
+  --ok: #4fd1a1; --mal: #ff7b6b; --info: #6db6ff; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--fondo); color: var(--texto); font-family: var(--cuerpo); font-size: 20px; line-height: 1.45; overflow: hidden; }
+.escenario { position: fixed; inset: 0 0 56px 0; display: grid; place-items: center; overflow: hidden; }
+.lienzo { width: 1280px; height: 720px; position: relative; transform-origin: center center; }
+.slide {
+  position: absolute; inset: 0; padding: 60px 80px 50px;
+  display: flex; flex-direction: column; gap: 22px;
+  opacity: 0; visibility: hidden; transform: translateX(40px);
+  transition: opacity .35s ease, transform .35s ease, visibility 0s linear .35s;
+}
+.slide.activa { opacity: 1; visibility: visible; transform: none; transition: opacity .35s ease, transform .35s ease, visibility 0s; }
+.slide.saliente { transform: translateX(-40px); }
+h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; }
+h1 { font-size: 58px; line-height: 1.08; font-weight: 800; }
+h2 { font-size: 44px; font-weight: 800; letter-spacing: -.01em; line-height: 1.15; }
+h3 { font-size: 24px; font-weight: 800; }
+p { margin: 0; }
+.sobre { font-family: var(--mono); font-size: 14px; color: var(--acento); letter-spacing: .1em; text-transform: uppercase; }
+.sub { color: var(--texto-2); font-size: 24px; max-width: 46ch; }
+.idea { font-size: 30px; font-weight: 600; max-width: 34ch; line-height: 1.3; }
+.frag { opacity: .22; transition: opacity .35s ease, transform .35s ease; }
+.frag.on { opacity: 1; }
+.frag.sube { transform: translateY(10px); } .frag.sube.on { transform: none; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; flex: 1; min-height: 0; }
+.cols-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+.tarjeta { background: var(--panel); border: 1px solid var(--linea); border-radius: 14px; padding: 22px 24px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 2px rgba(20,33,61,.05); }
+.tarjeta h3 { color: var(--acento-2); }
+.tarjeta p { font-size: 20px; }
+.tarjeta.ok { border-color: var(--ok); } .tarjeta.mal { border-color: var(--mal); }
+.tarjeta .num { font-family: var(--display); font-size: 54px; font-weight: 800; line-height: 1; }
+.tarjeta .num.ok { color: var(--ok); } .tarjeta .num.mal { color: var(--mal); } .tarjeta .num.acento { color: var(--acento); }
+code, pre { font-family: var(--mono); }
+code { background: var(--fondo-2); padding: 2px 7px; border-radius: 5px; font-size: .9em; }
+pre { background: var(--fondo-2); border: 1px solid var(--linea); border-radius: 8px; padding: 12px 14px; margin: 0; font-size: 16px; line-height: 1.5; overflow: auto; }
+.pie { margin-top: auto; color: var(--texto-2); font-size: 18px; }
+.pill { display: inline-block; font-size: 15px; font-weight: 600; padding: 3px 12px; border-radius: 999px; }
+.pill.ok { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
+.pill.mal { background: color-mix(in srgb, var(--mal) 15%, transparent); color: var(--mal); }
+.pill.info { background: color-mix(in srgb, var(--info) 15%, transparent); color: var(--info); }
+.btn { font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; background: var(--panel); color: var(--texto); border: 1px solid var(--linea); border-radius: 8px; padding: 8px 14px; }
+.btn:hover { border-color: var(--acento); }
+.btn.on { background: var(--acento); color: #fff; border-color: var(--acento); }
+.btn:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+
+/* Filmina estándar de una capa de seguridad */
+.capa-slide .cabeza { display: flex; align-items: center; gap: 18px; }
+.capa-slide .pos { font-family: var(--display); font-weight: 800; font-size: 20px; color: var(--acento); border: 2px solid var(--acento); border-radius: 999px; padding: 4px 14px; }
+.capa-slide .cuerpo { display: grid; grid-template-columns: 1.1fr 1fr; gap: 32px; flex: 1; align-items: center; }
+.capa-slide .frena { display: grid; gap: 14px; }
+.capa-slide .frena .tarjeta { padding: 18px 22px; }
+.k { font-family: var(--mono); font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--texto-2); }
+.capa-slide .frena p { font-size: 22px; }
+
+/* Portada */
+.portada { justify-content: center; gap: 26px; }
+.portada h1 { max-width: 15ch; }
+.portada .meta { color: var(--texto-2); font-size: 20px; display: grid; gap: 4px; }
+.portada .capas-fondo { position: absolute; right: 70px; top: 100px; width: 420px; height: 520px; pointer-events: none; }
+
+/* HUD */
+.hud { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; background: var(--panel); border-top: 1px solid var(--linea); display: flex; align-items: center; gap: 10px; padding: 0 16px; font-size: 14px; color: var(--texto-2); z-index: 20; }
+.hud .progreso { position: absolute; left: 0; top: -3px; height: 3px; background: var(--acento); width: 0; transition: width .3s ease; }
+.hud .sep { flex: 1; }
+.hud .titulo { font-family: var(--display); font-weight: 800; color: var(--texto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 36vw; }
+.hud .num, .hud .reloj { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hud .btn { padding: 5px 10px; font-size: 13px; }
+.hud .atajos { font-family: var(--mono); font-size: 12px; opacity: .8; white-space: nowrap; }
+
+/* Notas */
+.notas { position: fixed; left: 0; right: 0; bottom: 56px; max-height: 42vh; background: var(--panel); border-top: 3px solid var(--acento); padding: 16px 28px; overflow: auto; z-index: 15; transform: translateY(110%); transition: transform .3s ease; font-size: 18px; }
+.notas.abierta { transform: none; }
+.notas h4 { margin: 0 0 8px; font-family: var(--display); color: var(--acento); font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
+.notas ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+
+/* Índice */
+.indice { position: fixed; inset: 0 0 56px; background: color-mix(in srgb, var(--fondo) 94%, transparent); z-index: 18; display: none; padding: 40px 60px; overflow: auto; }
+.indice.abierto { display: block; }
+.indice ol { columns: 3; column-gap: 32px; margin: 0; padding-left: 28px; font-size: 19px; }
+.indice li { break-inside: avoid; margin-bottom: 8px; cursor: pointer; }
+.indice li:hover, .indice li.actual { color: var(--acento); font-weight: 600; }
+
+/* Modal */
+.modal { position: fixed; inset: 0; background: rgba(20,33,61,.6); z-index: 30; display: none; place-items: center; padding: 30px; }
+.modal.abierto { display: grid; }
+.modal .caja { background: var(--panel); border-radius: 16px; max-width: 1100px; width: 100%; max-height: 90vh; overflow: auto; padding: 26px 30px; display: grid; gap: 14px; }
+.modal img { max-width: 100%; border-radius: 8px; border: 1px solid var(--linea); }
+.modal .cerrar { justify-self: end; }
+
+/* Pila de capas */
+.pila-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; flex: 1; min-height: 0; align-items: center; }
+.pila { display: grid; gap: 8px; }
+.capa { display: grid; grid-template-columns: 36px 1fr auto; align-items: center; gap: 14px; padding: 12px 18px; border-radius: 12px; border: 1px solid var(--linea); background: var(--panel); cursor: pointer; transition: transform .25s, border-color .25s, background .25s; }
+.capa .n { font-family: var(--mono); color: var(--texto-2); }
+.capa .nom { font-family: var(--display); font-weight: 800; font-size: 21px; }
+.capa .comp { color: var(--texto-2); font-size: 15px; font-family: var(--mono); }
+.capa.activa { border-color: var(--acento); background: color-mix(in srgb, var(--acento) 10%, var(--panel)); transform: translateX(10px); }
+.capa.activa .n { color: var(--acento); }
+.detalle { display: grid; gap: 14px; }
+.detalle p { font-size: 24px; }
+
+/* Flujo de login */
+.flujo { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; flex: 1; align-items: center; }
+.flujo .paso { background: var(--panel); border: 1px solid var(--linea); border-radius: 12px; padding: 16px 14px; display: grid; gap: 8px; min-height: 200px; align-content: start; }
+.flujo .paso .n { font-family: var(--display); font-weight: 800; font-size: 30px; color: var(--acento); }
+.flujo .paso b { font-family: var(--display); font-size: 19px; }
+.flujo .paso span { font-size: 16px; color: var(--texto-2); }
+
+/* Cadena TLS */
+.cadena { display: grid; grid-template-columns: 1fr 36px 1fr 36px 1fr; align-items: center; gap: 6px; }
+.cadena .cert { border: 2px solid var(--linea); border-radius: 12px; padding: 16px; background: var(--panel); font-size: 17px; display: grid; gap: 4px; }
+.cadena .cert b { font-family: var(--display); font-size: 19px; }
+.cadena .fl { text-align: center; color: var(--texto-2); font-size: 26px; }
+.ver { font-family: var(--mono); font-size: 17px; padding: 10px 14px; border-radius: 8px; background: var(--fondo-2); border-left: 5px solid var(--linea); }
+.ver.mal { border-left-color: var(--mal); } .ver.ok { border-left-color: var(--ok); }
+
+/* WireGuard */
+.wg svg { width: 100%; height: auto; }
+.wg text { font-family: var(--cuerpo); fill: var(--texto); font-size: 15px; }
+.wg .mono { font-family: var(--mono); fill: var(--texto-2); font-size: 12px; }
+.wg .caja { fill: var(--panel); stroke: var(--linea); stroke-width: 1.5; }
+.wg .paq { fill: var(--acento); } .wg .paq.mal { fill: var(--mal); }
+@keyframes viaja { 0% { transform: translateX(0); opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { transform: translateX(330px); opacity: 0; } }
+@keyframes vuelve { 0% { transform: translateX(330px); opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { transform: translateX(0); opacity: 0; } }
+.slide.activa .wg .paq.ida { animation: viaja 2.4s ease-in-out infinite; }
+.slide.activa .wg .paq.vuelta { animation: vuelve 2.4s ease-in-out infinite 1.2s; }
+.slide.activa .wg .paq.mal { animation: viaja 2.4s ease-in-out infinite; }
+
+/* TOTP */
+.totp .codigo { font-family: var(--mono); font-size: 84px; letter-spacing: .12em; line-height: 1; font-variant-numeric: tabular-nums; }
+.totp .anillo { width: 120px; height: 120px; flex: none; }
+.totp .anillo circle { fill: none; stroke-width: 10; }
+.totp .anillo .fondo { stroke: var(--linea); }
+.totp .anillo .barra { stroke: var(--acento); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset 1s linear; }
+.totp .fila { display: flex; gap: 24px; align-items: center; }
+
+/* Pruebas */
+.pruebas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.prueba { background: var(--panel); border: 1px solid var(--linea); border-radius: 12px; padding: 14px 16px; cursor: pointer; display: grid; gap: 4px; text-align: left; font: inherit; color: inherit; transition: border-color .2s, transform .2s; }
+.prueba:hover { border-color: var(--acento); transform: translateY(-2px); }
+.prueba .id { font-family: var(--mono); font-size: 13px; color: var(--acento); }
+.prueba b { font-family: var(--display); font-size: 19px; }
+.prueba small { color: var(--texto-2); font-size: 15px; }
+.prueba .vivo { color: var(--info); font-size: 13px; font-weight: 600; }
+
+/* Demo */
+.demo ol { margin: 0; padding-left: 28px; display: grid; gap: 12px; font-size: 20px; }
+.demo ol li b { font-family: var(--display); }
+.demo pre { font-size: 15px; padding: 8px 12px; margin-top: 4px; }
+.check { display: grid; gap: 10px; font-size: 18px; }
+.check label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { accent-color: var(--acento); width: 18px; height: 18px; margin-top: 4px; }
+.check label.hecho { color: var(--texto-2); text-decoration: line-through; }
+
+/* Celular */
+.cel { display: grid; grid-template-columns: 300px 1fr; gap: 36px; flex: 1; align-items: center; }
+.telefono { width: 260px; height: 520px; border-radius: 36px; border: 6px solid var(--texto); background: var(--fondo-2); position: relative; overflow: hidden; margin: 0 auto; }
+.telefono .pantalla { position: absolute; inset: 0; padding: 50px 18px 18px; display: grid; gap: 10px; align-content: start; font-size: 14px; }
+.telefono .barra { position: absolute; top: 0; left: 0; right: 0; height: 30px; display: flex; justify-content: space-between; align-items: center; padding: 0 16px; font-family: var(--mono); font-size: 11px; color: var(--texto-2); }
+.telefono .vpn { font-weight: 700; padding: 1px 6px; border-radius: 4px; color: #fff; }
+.telefono .vpn.on { background: var(--ok); } .telefono .vpn.off { background: var(--mal); }
+.telefono .app { background: var(--panel); border: 1px solid var(--linea); border-radius: 10px; padding: 10px; display: grid; gap: 6px; }
+.telefono .app b { font-family: var(--display); font-size: 13px; }
+.telefono .item { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 12px; }
+.pasos-cel { display: grid; gap: 10px; }
+.pasos-cel .paso { display: grid; grid-template-columns: 36px 1fr; gap: 12px; align-items: start; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--linea); background: var(--panel); cursor: pointer; }
+.pasos-cel .paso.activo { border-color: var(--acento); background: color-mix(in srgb, var(--acento) 8%, var(--panel)); }
+.pasos-cel .paso .n { font-family: var(--mono); color: var(--acento); font-size: 16px; padding-top: 3px; }
+.pasos-cel .paso b { font-family: var(--display); display: block; font-size: 20px; }
+.pasos-cel .paso span { color: var(--texto-2); font-size: 17px; }
+
+/* Preguntas */
+.faq { display: grid; gap: 8px; }
+.faq details { background: var(--panel); border: 1px solid var(--linea); border-radius: 10px; padding: 10px 16px; }
+.faq summary { font-family: var(--display); font-weight: 800; font-size: 19px; cursor: pointer; }
+.faq details p { margin-top: 8px; color: var(--texto-2); font-size: 17px; max-width: 95ch; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="escenario"><div class="lienzo" id="lienzo">
+
+<!-- 1 Portada -->
+<section class="slide portada" id="portada" data-titulo="Portada">
+  <svg class="capas-fondo" viewBox="0 0 420 520" aria-hidden="true">
+    <g fill="none" stroke-width="2">
+      <rect x="10" y="10" width="400" height="500" rx="24" stroke="var(--linea)"/>
+      <rect x="50" y="50" width="320" height="420" rx="20" stroke="var(--linea)"/>
+      <rect x="90" y="90" width="240" height="340" rx="16" stroke="var(--linea)"/>
+      <rect x="130" y="130" width="160" height="260" rx="12" stroke="var(--linea)"/>
+      <rect x="170" y="190" width="80" height="140" rx="10" stroke="var(--acento)" fill="color-mix(in srgb, var(--acento) 14%, transparent)"/>
+    </g>
+    <g font-family="IBM Plex Mono, monospace" font-size="12" fill="var(--texto-2)" text-anchor="middle">
+      <text x="210" y="38">firewall</text><text x="210" y="78">VPN</text><text x="210" y="118">TLS</text><text x="210" y="158">2FA + fail2ban</text>
+    </g>
+    <text x="210" y="266" text-anchor="middle" font-family="Manrope, sans-serif" font-weight="800" font-size="15" fill="var(--acento)">bóveda</text>
+    <text x="210" y="286" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--acento)">cifrada</text>
+  </svg>
+  <p class="sobre">Trabajo final · ARyS</p>
+  <h1>Un gestor de contraseñas en mi propia notebook, protegido por capas</h1>
+  <p class="sub">Bitwarden autoalojado, con defensa en profundidad y once pruebas que muestran que cada capa funciona.</p>
+  <div class="meta"><span>Franco Martín Soler</span><span>UNPSJB, Sede Trelew · Diciembre 2026</span></div>
+  <div class="notas-src" hidden><ul>
+    <li>Una frase: hice una bóveda de contraseñas en mi notebook, y el trabajo fue asegurarla y demostrar que cada defensa sirve.</li>
+    <li>Atajos: flechas para avanzar, N notas, I índice, T fondo oscuro, F pantalla completa.</li>
+  </ul></div>
+</section>
+
+<!-- 2 Por qué un gestor -->
+<section class="slide" id="por-que-gestor" data-titulo="¿Por qué un gestor?">
+  <p class="sobre">El problema</p>
+  <h2>¿Por qué un gestor de contraseñas?</h2>
+  <div class="cols-3" style="flex:1;align-content:center">
+    <div class="tarjeta frag sube mal"><h3 style="color:var(--mal)">Hoy</h3><p>Decenas de cuentas y la misma contraseña en todas. Una filtración abre todas las demás.</p></div>
+    <div class="tarjeta frag sube"><h3>Con un gestor</h3><p>Una contraseña distinta y fuerte por sitio. Se recuerda una sola: la maestra.</p></div>
+    <div class="tarjeta frag sube ok"><h3 style="color:var(--ok)">El riesgo nuevo</h3><p>Todos los secretos quedan en un solo lugar. Ese lugar hay que protegerlo bien.</p></div>
+  </div>
+  <div class="notas-src" hidden><ul><li>Tres tarjetas, tres frases. La tercera justifica todo el trabajo.</li></ul></div>
+</section>
+
+<!-- 3 Por qué propio -->
+<section class="slide" id="por-que-propio" data-titulo="¿Por qué en mi notebook?">
+  <p class="sobre">La decisión</p>
+  <h2>¿Por qué alojarlo yo y no usar la nube?</h2>
+  <div class="cols" style="align-items:center">
+    <div class="tarjeta frag sube"><h3>En la nube</h3><p>Cómodo. Pero mis datos cifrados y la disponibilidad dependen de una empresa.</p></div>
+    <div class="tarjeta frag sube ok"><h3 style="color:var(--ok)">En mi notebook</h3><p>Los datos son míos y están bajo mi control. A cambio, asegurar ese servidor es mi responsabilidad.</p></div>
+  </div>
+  <p class="idea frag">Objetivo del trabajo: montar la bóveda, protegerla con varias capas y probar que cada capa funciona.</p>
+  <div class="notas-src" hidden><ul>
+    <li>Defensa en profundidad: no confiar en un solo control. Si una capa falla, las demás siguen frenando.</li>
+    <li>Después del examen queda como mi gestor real. No es un laboratorio descartable.</li>
+  </ul></div>
+</section>
+
+<!-- 4 Capas -->
+<section class="slide" id="capas" data-titulo="Las capas">
+  <p class="sobre">La solución</p>
+  <h2>Seis capas entre el atacante y mis contraseñas</h2>
+  <div class="pila-wrap">
+    <div class="pila">
+      <div class="capa frag" data-capa="0"><span class="n">1</span><span class="nom">Firewall</span><span class="comp">nftables</span></div>
+      <div class="capa frag" data-capa="1"><span class="n">2</span><span class="nom">VPN</span><span class="comp">WireGuard</span></div>
+      <div class="capa frag" data-capa="2"><span class="n">3</span><span class="nom">Tráfico cifrado</span><span class="comp">TLS (Caddy)</span></div>
+      <div class="capa frag" data-capa="3"><span class="n">4</span><span class="nom">Contraseña + 2FA</span><span class="comp">maestra + código del celular</span></div>
+      <div class="capa frag" data-capa="4"><span class="n">5</span><span class="nom">Bloqueo de intentos</span><span class="comp">fail2ban</span></div>
+      <div class="capa frag" data-capa="5"><span class="n">6</span><span class="nom">Bóveda cifrada</span><span class="comp">Bitwarden</span></div>
+    </div>
+    <div class="detalle">
+      <div class="tarjeta"><span class="k">Qué frena</span><p id="capa-frena">Avanzá con la flecha para recorrer las capas.</p></div>
+      <div class="tarjeta"><span class="k">Si falla, queda</span><p id="capa-falla">La siguiente capa.</p></div>
+      <div class="tarjeta"><span class="k">Lo probamos en</span><p id="capa-prueba">T1 a T11</p></div>
+    </div>
+  </div>
+  <div class="notas-src" hidden><ul>
+    <li>Ir capa por capa. Para cada una: qué frena y qué queda si falla. Eso es la defensa en profundidad.</li>
+    <li>Para llegar a la bóveda hay que: estar autorizado en la VPN, pasar la contraseña y el 2FA sin que fail2ban bloquee, y aun con la base robada, romper el cifrado.</li>
+  </ul></div>
+</section>
+
+<!-- 5 Login -->
+<section class="slide" id="login" data-titulo="Cómo entra un login">
+  <p class="sobre">Cómo se conectan las capas</p>
+  <h2>Qué pasa cuando abro la bóveda</h2>
+  <div class="flujo">
+    <div class="paso frag"><span class="n">1</span><b>El celular arma la VPN</b><span>Solo si su clave está registrada.</span></div>
+    <div class="paso frag"><span class="n">2</span><b>Se abre el canal cifrado</b><span>El certificado se verifica contra mi propia raíz.</span></div>
+    <div class="paso frag"><span class="n">3</span><b>Escribo la maestra</b><span>No viaja: viaja solo una huella derivada de ella.</span></div>
+    <div class="paso frag"><span class="n">4</span><b>El servidor pide el código</b><span>TOTP del celular. Sin código, no entra.</span></div>
+    <div class="paso frag"><span class="n">5</span><b>Cada error se cuenta</b><span>Cinco errores en diez minutos: una hora bloqueado.</span></div>
+    <div class="paso frag"><span class="n">6</span><b>La bóveda llega cifrada</b><span>Se descifra en mi dispositivo, nunca en el servidor.</span></div>
+  </div>
+  <div class="notas-src" hidden><ul><li>Contar el camino de punta a punta. Paso 3 es la clave: la contraseña maestra nunca sale del dispositivo.</li></ul></div>
+</section>
+
+<!-- 6 Firewall -->
+<section class="slide capa-slide" id="firewall" data-titulo="Capa 1: firewall">
+  <div class="cabeza"><span class="pos">Capa 1</span><p class="sobre">Firewall</p></div>
+  <h2>Desde la red no se ve nada</h2>
+  <div class="cuerpo">
+    <div>
+      <p class="idea">La notebook descarta todo lo que llega, salvo la VPN. Ni siquiera responde "cerrado".</p>
+      <pre style="margin-top:20px">política: <b style="color:var(--mal)">descartar todo</b>
+permitir: VPN (UDP 51820)
+permitir: bóveda (443) solo desde la VPN</pre>
+    </div>
+    <div class="frena">
+      <div class="tarjeta frag"><span class="k">Qué frena</span><p>Que alguien en la misma Wi-Fi encuentre o toque el servicio.</p></div>
+      <div class="tarjeta frag"><span class="k">Prueba T2</span><p>Escaneo desde otra notebook: todos los puertos "filtrados". Invisible.</p></div>
+    </div>
+  </div>
+  <div class="notas-src" hidden><ul><li>Default deny (U5): bloquear todo y abrir solo lo necesario.</li><li>T2: nmap desde otra máquina de la red; el firewall registró y descartó el escaneo.</li></ul></div>
+</section>
+
+<!-- 7 VPN -->
+<section class="slide capa-slide" id="vpn" data-titulo="Capa 2: VPN">
+  <div class="cabeza"><span class="pos">Capa 2</span><p class="sobre">VPN WireGuard</p></div>
+  <h2>Solo entran los dispositivos que yo autoricé</h2>
+  <div class="cuerpo">
+    <div class="wg">
+      <svg viewBox="0 0 560 300" aria-label="Un dispositivo autorizado conecta; uno desconocido no recibe respuesta">
+        <rect class="caja" x="10" y="20" width="150" height="100" rx="12"/>
+        <text x="85" y="55" text-anchor="middle">Mi celular</text>
+        <text class="mono" x="85" y="80" text-anchor="middle">clave registrada</text>
+        <rect class="caja" x="400" y="20" width="150" height="100" rx="12"/>
+        <text x="475" y="55" text-anchor="middle">Notebook</text>
+        <text class="mono" x="475" y="80" text-anchor="middle">lista de claves</text>
+        <line x1="160" y1="60" x2="400" y2="60" stroke="var(--linea)" stroke-dasharray="4 4"/>
+        <circle class="paq ida" cx="170" cy="60" r="7"/>
+        <circle class="paq vuelta" cx="170" cy="80" r="7" style="fill:var(--ok)"/>
+        <text class="mono" x="280" y="110" text-anchor="middle" style="fill:var(--ok)">túnel establecido</text>
+        <rect class="caja" x="10" y="180" width="150" height="100" rx="12" style="stroke:var(--mal)"/>
+        <text x="85" y="215" text-anchor="middle">Otro dispositivo</text>
+        <text class="mono" x="85" y="240" text-anchor="middle">clave desconocida</text>
+        <line x1="160" y1="220" x2="400" y2="220" stroke="var(--linea)" stroke-dasharray="4 4"/>
+        <circle class="paq mal" cx="170" cy="220" r="7"/>
+        <text class="mono" x="280" y="250" text-anchor="middle" style="fill:var(--mal)">silencio: ni un error</text>
+        <line x1="400" y1="120" x2="400" y2="280" stroke="var(--linea)"/><line x1="400" y1="280" x2="550" y2="280" stroke="var(--linea)"/>
+      </svg>
+    </div>
+    <div class="frena">
+      <p class="idea" style="font-size:24px">Sin usuario ni contraseña: cada dispositivo tiene una clave, como una llave. El servidor solo habla con las llaves que conoce.</p>
+      <div class="tarjeta frag"><span class="k">Qué frena</span><p>Cualquier dispositivo que no haya dado de alta yo. No hay nada publicado en internet.</p></div>
+      <div class="tarjeta frag"><span class="k">Pruebas T1 y T9</span><p>Sin VPN la bóveda no responde. Con una clave desconocida, el servidor ni contesta.</p></div>
+    </div>
+  </div>
+  <div class="notas-src" hidden><ul><li>El alta de un dispositivo es un QR que escaneo desde el celular.</li><li>Si preguntan por la criptografía: Curve25519 y ChaCha20-Poly1305, claves de sesión que se renuevan cada 2 minutos.</li></ul></div>
+</section>
+
+<!-- 8 TLS -->
+<section class="slide capa-slide" id="tls" data-titulo="Capa 3: tráfico cifrado">
+  <div class="cabeza"><span class="pos">Capa 3</span><p class="sobre">TLS con certificado propio</p></div>
+  <h2>Nadie puede leer ni cambiar lo que viaja</h2>
+  <div class="cadena">
+    <div class="cert frag"><b>Mi raíz</b><span>Instalada a mano en cada dispositivo. Es en quien confío.</span></div>
+    <div class="fl">→</div>
+    <div class="cert frag"><b>Intermedio</b><span>Se renueva solo cada 7 días.</span></div>
+    <div class="fl">→</div>
+    <div class="cert frag"><b>Certificado del sitio</b><span>Dura 12 horas y se renueva solo.</span></div>
+  </div>
+  <div class="cols" style="flex:0;align-items:start">
+    <div style="display:grid;gap:10px">
+      <div class="ver mal frag">sin mi raíz → rechazado (error 20)</div>
+      <div class="ver ok frag">con mi raíz → ok (0)</div>
+    </div>
+    <div class="frena">
+      <div class="tarjeta frag"><span class="k">Qué frena</span><p>Que alguien se meta en el medio o lea el tráfico. Dentro de la VPN ya hay cifrado: son dos capas.</p></div>
+      <div class="tarjeta frag"><span class="k">Pruebas T3 y T4</span><p>En la Wi-Fi solo se ve tráfico opaco. El certificado vale solo contra mi raíz.</p></div>
+    </div>
+  </div>
+  <div class="notas-src" hidden><ul><li>Por qué raíz propia: el nombre interno no existe en internet, no hay certificado público posible.</li><li>El único paso manual: verificar la huella de la raíz antes de instalarla en el celular.</li></ul></div>
+</section>
+
+<!-- 9 2FA -->
+<section class="slide capa-slide totp" id="mfa" data-titulo="Capa 4: contraseña + 2FA">
+  <div class="cabeza"><span class="pos">Capa 4</span><p class="sobre">Contraseña maestra + segundo factor</p></div>
+  <h2>Algo que sé, más algo que tengo</h2>
+  <div class="cuerpo">
+    <div class="tarjeta">
+      <h3>Código TOTP, en vivo</h3>
+      <div class="fila">
+        <div class="codigo" id="totp-codigo">······</div>
+        <svg class="anillo" viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="fondo" cx="60" cy="60" r="50"/>
+          <circle class="barra" id="totp-anillo" cx="60" cy="60" r="50" stroke-dasharray="314.16" stroke-dashoffset="0"/>
+          <text x="60" y="66" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="20" fill="var(--texto)" id="totp-seg">30</text>
+        </svg>
+      </div>
+      <p style="font-size:17px;color:var(--texto-2)">Cambia cada 30 segundos. El celular y el servidor lo calculan por separado, sin conexión. (Secreto de demostración, no el real.)</p>
+    </div>
+    <div class="frena">
+      <div class="tarjeta frag"><span class="k">Qué frena</span><p>Que alguien con mi contraseña entre. Sin el código del celular, no pasa.</p></div>
+      <div class="tarjeta frag"><span class="k">Prueba T6</span><p>Contraseña correcta y código incorrecto: acceso denegado.</p></div>
+      <div class="tarjeta frag"><span class="k">Mejor todavía</span><p>Passkey (Face ID): no se puede robar con phishing. En el celular no pude usarla porque entra por IP.</p></div>
+    </div>
+  </div>
+  <div class="notas-src" hidden><ul><li>MFA de verdad: dos categorías distintas (saber + tener).</li><li>TOTP cae ante el phishing porque el código no sabe en qué sitio se escribe; la passkey firma solo para su dominio.</li></ul></div>
+</section>
+
+<!-- 10 fail2ban -->
+<section class="slide capa-slide" id="fail2ban" data-titulo="Capa 5: bloqueo de intentos">
+  <div class="cabeza"><span class="pos">Capa 5</span><p class="sobre">fail2ban</p></div>
+  <h2>Cinco errores, una hora bloqueado</h2>
+  <div class="cuerpo">
+    <div class="cols-3" style="gap:12px">
+      <div class="tarjeta frag"><span class="num mal">5</span><p>errores en 10 minutos</p></div>
+      <div class="tarjeta frag"><span class="num acento">→</span><p>fail2ban lo lee en el registro del proxy</p></div>
+      <div class="tarjeta frag"><span class="num ok">1 h</span><p>esa IP no llega al servidor</p></div>
+    </div>
+    <div class="frena">
+      <div class="tarjeta frag"><span class="k">Qué frena</span><p>Probar contraseñas o códigos una y otra vez contra el servidor.</p></div>
+      <div class="tarjeta frag"><span class="k">Prueba T7</span><p>Seis logins fallidos: al quinto, bloqueado. Desbloqueado, vuelve a andar.</p></div>
+    </div>
+  </div>
+  <div class="notas-src" hidden><ul><li>fail2ban es un detector de intrusos de host (U5): mira los logs y actúa sobre el firewall.</li><li>La notebook misma no está exenta: en la demo se puede bloquear a sí misma. Desbloqueo a mano.</li></ul></div>
+</section>
+
+<!-- 11 Bóveda cifrada -->
+<section class="slide capa-slide" id="zk" data-titulo="Capa 6: bóveda cifrada">
+  <div class="cabeza"><span class="pos">Capa 6</span><p class="sobre">Bóveda cifrada</p></div>
+  <h2>El servidor guarda ruido</h2>
+  <div class="cuerpo">
+    <div>
+      <p class="idea">Todo se cifra y descifra en mi dispositivo. El servidor nunca ve una contraseña en claro, ni siquiera la dirección del sitio.</p>
+      <pre style="margin-top:20px;font-size:14px">2.RlsfscufU9rE3QLtebF8xg==|p/+jnO2TXlNaC1/VnQoz…|sJg9fB…
+<span style="color:var(--texto-2)">así se ve una URL dentro de la base</span></pre>
+    </div>
+    <div class="frena">
+      <div class="tarjeta frag"><span class="k">Qué frena</span><p>Que roben la base, o la notebook entera, y lean las contraseñas.</p></div>
+      <div class="tarjeta frag"><span class="k">Prueba T5</span><p>Abrí la base: solo texto cifrado. Buscar el usuario de prueba da cero resultados.</p></div>
+      <div class="tarjeta frag"><span class="k">Lo único que la abre</span><p>La contraseña maestra. Por eso importa que sea fuerte (prueba T8).</p></div>
+    </div>
+  </div>
+  <div class="notas-src" hidden><ul><li>Idea central del trabajo: el 2FA protege la puerta; la maestra protege el contenido. Si roban la base, el 2FA no frena nada.</li></ul></div>
+</section>
+
+<!-- 13 Por qué Bitwarden -->
+<section class="slide" id="por-que-bitwarden" data-titulo="¿Por qué Bitwarden?">
+  <p class="sobre">Alternativas</p>
+  <h2>¿Por qué Bitwarden y no otro?</h2>
+  <div class="cols-3" style="flex:1;align-content:center">
+    <div class="tarjeta frag sube ok"><h3 style="color:var(--ok)">Bitwarden lite</h3><p>El servidor oficial, en versión liviana (un solo contenedor, 200 MB). Con auditorías de seguridad publicadas.</p><span class="pill ok">elegido</span></div>
+    <div class="tarjeta frag sube"><h3>Vaultwarden</h3><p>Copia comunitaria, con más funciones gratis. Mismas apps. Pero nadie audita el código que decide quién entra.</p><span class="pill info">posible migración futura</span></div>
+    <div class="tarjeta frag sube"><h3>KeePassXC</h3><p>Un archivo cifrado, sin servidor. Funciona sin conexión, pero no hay nada que "asegurar": no era el objetivo.</p></div>
+  </div>
+  <p class="pie frag">Las apps cifran igual en los dos primeros. Lo que cambia es quién revisa el servidor que controla el login y el 2FA.</p>
+  <div class="notas-src" hidden><ul><li>Ser justo: Bitwarden también tuvo fallas. El punto es el proceso de revisión, no la perfección.</li><li>Vaultwarden tuvo dos CVE recientes de salteo de permisos y de 2FA.</li></ul></div>
+</section>
+
+<!-- 14 Pruebas -->
+<section class="slide" id="pruebas" data-titulo="Las pruebas">
+  <p class="sobre">Lo que probamos</p>
+  <h2>Once pruebas, una por capa. Tocá una para ver el resultado.</h2>
+  <div class="pruebas" id="grilla-pruebas"></div>
+  <p class="pie">Todas con cuentas y contraseñas ficticias.</p>
+  <div class="notas-src" hidden><ul><li>Mostrar la evidencia de T2, T5 y T8 (tienen imagen). T1, T6, T7 y T11 se hacen en vivo.</li></ul></div>
+</section>
+
+<!-- 15 Demo -->
+<section class="slide demo" id="demo" data-titulo="Demo en vivo">
+  <p class="sobre">Demo en vivo</p>
+  <h2>Qué voy a mostrar</h2>
+  <div class="cols">
+    <ol>
+      <li class="frag"><b>Sin VPN no hay bóveda</b> (T1): en el celular, túnel apagado → Safari no carga. Túnel encendido → carga.</li>
+      <li class="frag"><b>Sin el código no se entra</b> (T6): contraseña correcta + código incorrecto → denegado.</li>
+      <li class="frag"><b>La base es ruido</b> (T5):
+        <pre>sqlite3 data/bitwarden/vault.db "select substr(Data,1,90) from Cipher limit 2"</pre></li>
+      <li class="frag"><b>El servidor apagado</b> (T11): la app sigue mostrando contraseñas, pero no guarda.</li>
+      <li class="frag"><b>Bloqueo por intentos</b> (T7), al final:
+        <pre>sudo scripts/pruebas/t7-fuerza-bruta.sh</pre></li>
+    </ol>
+    <div style="display:grid;gap:12px;align-content:start">
+      <div class="tarjeta"><h3>Antes de empezar</h3><pre>sudo wg show
+systemctl is-active wg-quick@wg0 arys-firewall fail2ban docker</pre></div>
+      <div class="tarjeta mal"><h3 style="color:var(--mal)">Desbloqueo de emergencia</h3><pre>sudo fail2ban-client set bitwarden-caddy unbanip 10.8.0.1</pre></div>
+      <div class="check" id="check-demo">
+        <label><input type="checkbox" data-k="wg"> Handshake del celular confirmado</label>
+        <label><input type="checkbox" data-k="sync"> App del celular sincronizada en casa</label>
+        <label><input type="checkbox" data-k="hdmi"> Proyector probado</label>
+        <label><input type="checkbox" data-k="ip"> IP de la notebook anotada (hotspot de respaldo)</label>
+      </div>
+    </div>
+  </div>
+  <div class="notas-src" hidden><ul>
+    <li>T1 y T6 desde Safari del celular, no desde la app: la app usa su caché y no repite el login.</li>
+    <li>T7 bloquea la notebook misma (10.8.0.1) una hora: hacerlo último o tener el desbloqueo listo.</li>
+    <li>Si la red del aula falla: hotspot del Android, ver la IP con <code>ip -4 -br addr show wlan0</code> y editar el Endpoint en el celular.</li>
+    <li>Nunca en pantalla: la cuenta real, el .env, la carpeta wireguard/, los respaldos.</li>
+  </ul></div>
+</section>
+
+<!-- 16 Celular -->
+<section class="slide" id="celular" data-titulo="En el celular">
+  <p class="sobre">Demo en vivo · celular</p>
+  <h2>Cómo se usa desde el celular</h2>
+  <div class="cel">
+    <div class="telefono">
+      <div class="barra"><span>19:30</span><span class="vpn off" id="tel-vpn">VPN OFF</span></div>
+      <div class="pantalla">
+        <div class="app"><b>WireGuard</b><div class="item"><span>arys</span><span id="tel-tunel">apagado</span></div><div class="item"><span>Activación</span><span>Wi-Fi de casa</span></div></div>
+        <div class="app" id="tel-safari"><b>Safari · https://10.8.0.1</b><div id="tel-safari-txt" style="color:var(--mal)">No se puede conectar al servidor</div></div>
+        <div class="app" id="tel-bw" hidden><b>Bitwarden</b><div id="tel-bw-txt">Contraseña maestra</div></div>
+      </div>
+    </div>
+    <div class="pasos-cel" id="pasos-cel">
+      <div class="paso activo" data-p="0"><span class="n">1</span><div><b>Sin VPN, nada responde</b><span>La notebook no se ve desde la red.</span></div></div>
+      <div class="paso" data-p="1"><span class="n">2</span><div><b>Prendo la VPN</b><span>Se activa sola en el Wi-Fi de casa. El celular sigue navegando normal aunque la notebook esté apagada.</span></div></div>
+      <div class="paso" data-p="2"><span class="n">3</span><div><b>Entro por el navegador: contraseña + código</b><span>Safari acepta el certificado porque instalé mi raíz.</span></div></div>
+      <div class="paso" data-p="3"><span class="n">4</span><div><b>La app solo pide la maestra</b><span>Desbloquea la copia local. El código se pidió una vez, al dar de alta el celular.</span></div></div>
+      <div class="paso" data-p="4"><span class="n">5</span><div><b>Autocompleta según el sitio</b><span>Sugiere la cuenta de GitHub en GitHub, no en otro sitio.</span></div></div>
+      <div class="paso" data-p="5"><span class="n">6</span><div><b>Notebook apagada: solo lectura</b><span>Ver y autocompletar sí; guardar espera hasta reconectar.</span></div></div>
+    </div>
+  </div>
+  <div class="notas-src" hidden><ul><li>Avanzar con la flecha: el teléfono dibujado cambia con cada paso. Hacer lo mismo en el celular real, con la cuenta de prueba.</li></ul></div>
+</section>
+
+<!-- 17 Limitaciones -->
+<section class="slide" id="limitaciones" data-titulo="Limitaciones">
+  <p class="sobre">Limitaciones</p>
+  <h2>Lo que no resuelve, y por qué</h2>
+  <div class="cols-3" style="flex:1;align-content:center">
+    <div class="tarjeta frag sube mal"><h3 style="color:var(--mal)">Notebook apagada</h3><p>La bóveda queda en solo lectura. Mejora: un equipo chico siempre encendido.</p></div>
+    <div class="tarjeta frag sube"><h3>Sin passkey en el celular</h3><p>Entra por IP para no depender de la notebook para navegar. Mejora: resolver el nombre de otra forma.</p></div>
+    <div class="tarjeta frag sube"><h3>Sin monitoreo central</h3><p>Los registros están, pero no se centralizan. Para un solo equipo no se justifica.</p></div>
+  </div>
+  <p class="pie frag">Hallazgo propio corregido durante el trabajo: un registro interno guardaba la credencial de sesión y lo podía leer cualquier usuario del sistema.</p>
+  <div class="notas-src" hidden><ul><li>Decirlas antes de que las pregunten. La disponibilidad es consecuencia de una decisión: la notebook como servidor.</li></ul></div>
+</section>
+
+<!-- 18 Conclusión -->
+<section class="slide" id="conclusion" data-titulo="Conclusión">
+  <p class="sobre">Conclusión</p>
+  <h2>Dos ideas para llevarse</h2>
+  <div class="cols" style="align-items:center">
+    <div class="tarjeta frag sube" style="border-color:var(--acento)"><h3>1 · Entrar no es leer</h3><p style="font-size:22px">El 2FA protege la puerta. La contraseña maestra protege el contenido. Si roban la base, solo la maestra decide.</p></div>
+    <div class="tarjeta frag sube" style="border-color:var(--acento)"><h3>2 · Ninguna capa alcanza sola</h3><p style="font-size:22px">Juntas, cada una sube el costo del ataque. Las once pruebas muestran que cada una hace su parte.</p></div>
+  </div>
+  <p class="idea frag">Y queda funcionando como mi gestor real: la seguridad sigue después del examen, con parches y respaldos.</p>
+  <div class="notas-src" hidden><ul><li>Cerrar acá y pasar a preguntas. La siguiente filmina tiene respuestas cortas a lo que pueden preguntar.</li></ul></div>
+</section>
+
+<!-- 19 Preguntas posibles -->
+<section class="slide" id="preguntas" data-titulo="Preguntas posibles">
+  <p class="sobre">Para la defensa</p>
+  <h2>Preguntas que pueden hacer</h2>
+  <div class="faq">
+    <details><summary>¿Y si roban la notebook entera?</summary><p>Se llevan texto cifrado. Lo único que lo abre es la contraseña maestra, y cada intento es lento. Igual habría que regenerar las claves de la VPN y del certificado, y cambiar la maestra por precaución.</p></details>
+    <details><summary>¿Qué diferencia hay entre el código TOTP y una passkey?</summary><p>El TOTP es un secreto compartido que se puede robar con una página falsa. La passkey firma solo para su sitio: el phishing no sirve.</p></details>
+    <details><summary>¿Cómo sabe el servidor qué celular es, sin usuario ni contraseña?</summary><p>Por su clave, como una llave: durante la conexión demuestra que la tiene sin mostrarla. Si la clave no está registrada, el servidor no contesta.</p></details>
+    <details><summary>¿Y si alguien está en la misma Wi-Fi?</summary><p>Ve solo tráfico opaco de la VPN: ni el sitio, ni el login, ni los datos. Escaneando ve todo cerrado.</p></details>
+    <details><summary>¿Por qué el servidor oficial y no la copia comunitaria?</summary><p>El servidor decide quién entra y pide el 2FA; ese código es el que importa que esté auditado. La versión liviana oficial es chica y tiene auditorías publicadas.</p></details>
+    <details><summary>¿Qué no se pudo automatizar?</summary><p>Verificar la huella de mi raíz antes de instalarla en cada dispositivo. Es el punto de partida de la confianza y no puede validarse a sí mismo.</p></details>
+    <details><summary>¿Por qué la contraseña débil cayó tan rápido?</summary><p>Porque estaba en una lista de filtraciones. Los atacantes prueban primero lo que la gente usa; la lentitud no salva una contraseña ya conocida.</p></details>
+  </div>
+  <div class="notas-src" hidden><ul><li>Abrir la que pregunten. Si no está, I abre el índice para volver al tema.</li></ul></div>
+</section>
+
+<!-- 20 Cierre -->
+<section class="slide portada" id="cierre" data-titulo="Cierre">
+  <p class="sobre">Gracias</p>
+  <h1>¿Preguntas?</h1>
+  <p class="sub">Repositorio: <code>github.com/franwe-jpg/arys-final-bitwarden</code></p>
+  <div class="meta"><span>Franco Martín Soler · ARyS · UNPSJB Trelew · 2026</span></div>
+  <div class="notas-src" hidden><ul><li>Dejar esta filmina mientras responden.</li></ul></div>
+</section>
+
+</div></div>
+
+<div class="hud">
+  <div class="progreso" id="progreso"></div>
+  <button class="btn" id="b-prev" title="Anterior (←)">←</button>
+  <button class="btn" id="b-next" title="Siguiente (→ / espacio)">→</button>
+  <span class="num" id="num"></span>
+  <span class="titulo" id="hud-titulo"></span>
+  <span class="sep"></span>
+  <span class="reloj" id="reloj" title="Tiempo desde que avanzaste la primera filmina">00:00</span>
+  <button class="btn" id="b-notas" title="Notas del orador (N)">Notas</button>
+  <button class="btn" id="b-indice" title="Índice (I)">Índice</button>
+  <button class="btn" id="b-tema" title="Fondo oscuro / claro (T)">Tema</button>
+  <button class="btn" id="b-full" title="Pantalla completa (F)">Pantalla</button>
+  <span class="atajos">← → · N notas · I índice · T tema · F pantalla</span>
+</div>
+<aside class="notas" id="notas" aria-live="polite"><h4>Notas del orador</h4><div id="notas-cuerpo"></div></aside>
+<div class="indice" id="indice"><h2 style="margin-bottom:20px">Índice</h2><ol id="indice-lista"></ol></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true"><div class="caja"><button class="btn cerrar" id="modal-cerrar">Cerrar (Esc)</button><div id="modal-cuerpo"></div></div></div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+  const lienzo = $('#lienzo');
+  const escalar = () => { lienzo.style.transform = `scale(${Math.min(innerWidth / 1280, (innerHeight - 56) / 720)})`; };
+  addEventListener('resize', escalar); escalar();
+
+  /* Capas */
+  const CAPAS = [
+    ['Que alguien en la red encuentre o toque el servidor.', 'La VPN sigue sin responder a quien no tiene clave.', 'T2 · escaneo desde la red: todo cerrado.'],
+    ['Dispositivos que yo no autoricé.', 'El canal cifrado y el login con 2FA.', 'T1 · sin VPN no responde · T9 · clave desconocida, sin respuesta.'],
+    ['Leer o cambiar el tráfico.', 'Dentro de la VPN ya hay otro cifrado.', 'T3 · captura de tráfico · T4 · certificado.'],
+    ['Entrar con una contraseña robada.', 'fail2ban limita los intentos.', 'T6 · código incorrecto: denegado.'],
+    ['Probar contraseñas o códigos sin parar.', 'Cada intento es lento a propósito.', 'T7 · cinco errores: una hora bloqueado.'],
+    ['Que roben la base y lean las contraseñas.', 'Solo la contraseña maestra la abre.', 'T5 · base cifrada · T8 · fuerza de la maestra.'],
+  ];
+  function mostrarCapa(i) {
+    $$('.capa').forEach((c, k) => c.classList.toggle('activa', k === i));
+    if (i < 0) { $('#capa-frena').textContent = 'Avanzá con la flecha para recorrer las capas.'; $('#capa-falla').textContent = 'La siguiente capa.'; $('#capa-prueba').textContent = 'T1 a T11'; return; }
+    $('#capa-frena').textContent = CAPAS[i][0]; $('#capa-falla').textContent = CAPAS[i][1]; $('#capa-prueba').textContent = CAPAS[i][2];
+  }
+  $$('.capa').forEach(c => c.addEventListener('click', () => mostrarCapa(+c.dataset.capa)));
+
+  /* Pruebas */
+  const PRUEBAS = [
+    ['T1', 'Sin VPN no hay bóveda', 'Con la VPN apagada no responde; encendida, carga', null, 'Desde el celular: túnel apagado, Safari no conecta y el servidor no registra nada. Túnel encendido, carga la bóveda. Se muestra en vivo.'],
+    ['T2', 'El firewall no muestra nada', 'Todos los puertos "filtrados"', 'T2-firewall-nmap.png', 'Escaneo desde otra notebook de la misma red, fuera de la VPN: los 100 puertos más comunes aparecen filtrados; ni siquiera se ve el de la bóveda. El firewall registró y descartó el escaneo.'],
+    ['T3', 'El tráfico es ilegible', 'En la Wi-Fi solo se ve la VPN; adentro, TLS', 'T3-captura-trafico.png', 'Captura de tráfico mientras el celular sincroniza: en la Wi-Fi, todos los paquetes son de la VPN, opacos. Dentro del túnel hay una segunda capa de cifrado (TLS 1.3).'],
+    ['T4', 'El certificado es mío', 'Vale solo contra mi raíz', 'T4-cadena-tls.png', 'Sin mi raíz, la verificación falla. Con mi raíz, pasa. Un certificado de otro origen se rechaza: sería alguien en el medio.'],
+    ['T5', 'La base es ruido', 'Solo texto cifrado', 'T5-zero-knowledge.png', 'Abrí la base del servidor: cada campo está cifrado, hasta la dirección del sitio. Buscar el usuario de prueba en texto plano da cero resultados.'],
+    ['T6', 'Sin el código no se entra', 'Contraseña correcta + código incorrecto: denegado', null, 'Desde el celular, en el navegador: con la contraseña correcta pero un código incorrecto, el servidor rechaza. Con el correcto, entra. Se muestra en vivo.'],
+    ['T7', 'Cinco errores, bloqueado', 'La IP queda una hora sin acceso', 'T7-fuerza-bruta.png', 'Seis logins fallidos seguidos: al quinto, fail2ban bloquea la dirección en el firewall. Mientras dura, el servidor no responde a esa IP. Al desbloquear, vuelve.'],
+    ['T8', 'Débil cae, fuerte no', '19 intentos vs. miles de millones de años', 'T8-kdf.png', 'Simulé a alguien que robó la base y prueba contraseñas. La débil (12 números) cayó en el intento 19 porque estaba en una lista de filtraciones. Una de 12 caracteres al azar: inviable incluso con una granja de GPU.'],
+    ['T9', 'Clave desconocida, sin respuesta', 'El servidor ni contesta', 'T9-autenticacion-dispositivos.png', 'Un dispositivo con una clave que el servidor no conoce intenta conectar: silencio. Registro esa clave y el mismo dispositivo conecta en segundos. Lo único que decide es la clave.'],
+    ['T10', 'El respaldo funciona', 'Datos recuperados intactos', 'T10-respaldo.png', 'Hice un respaldo, borré un ítem a propósito y restauré: el ítem volvió. El respaldo se verifica con un hash antes de usarlo.'],
+    ['T11', 'Notebook apagada', 'Leer sí; guardar no', null, 'Apagué el servidor: la app sigue mostrando y autocompletando contraseñas, pero guardar un cambio espera hasta que el servidor vuelve. El cambio no se pierde. Se puede mostrar en vivo.'],
+  ];
+  const grilla = $('#grilla-pruebas');
+  PRUEBAS.forEach((p, i) => {
+    const b = document.createElement('button'); b.className = 'prueba';
+    b.innerHTML = `<span class="id">${p[0]}</span><b>${p[1]}</b><small>${p[2]}</small>${p[3] ? '' : '<span class="vivo">en vivo</span>'}`;
+    b.addEventListener('click', () => abrirPrueba(i)); grilla.appendChild(b);
+  });
+  const modal = $('#modal');
+  function abrirPrueba(i) {
+    const p = PRUEBAS[i];
+    $('#modal-cuerpo').innerHTML = `<p class="sobre">${p[0]}</p><h2 style="font-size:32px">${p[1]}</h2><p style="font-size:20px">${p[4]}</p>` + (p[3] ? `<img src="img/pruebas/${p[3]}" alt="Evidencia de ${p[0]}">` : '');
+    modal.classList.add('abierto');
+  }
+  $('#modal-cerrar').addEventListener('click', () => modal.classList.remove('abierto'));
+  modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('abierto'); });
+
+    /* TOTP (SHA-1 propio, para que funcione también sin WebCrypto) */
+  function sha1(bytes) {
+    const ml = bytes.length * 8, w = new Uint8Array(((bytes.length + 8) >> 6 << 6) + 64);
+    w.set(bytes); w[bytes.length] = 0x80;
+    const dv = new DataView(w.buffer); dv.setUint32(w.length - 4, ml >>> 0); dv.setUint32(w.length - 8, Math.floor(ml / 2 ** 32));
+    let h0 = 0x67452301, h1 = 0xEFCDAB89, h2 = 0x98BADCFE, h3 = 0x10325476, h4 = 0xC3D2E1F0;
+    const rl = (x, n) => (x << n) | (x >>> (32 - n)), W = new Uint32Array(80);
+    for (let i = 0; i < w.length; i += 64) {
+      for (let t = 0; t < 16; t++) W[t] = dv.getUint32(i + t * 4);
+      for (let t = 16; t < 80; t++) W[t] = rl(W[t - 3] ^ W[t - 8] ^ W[t - 14] ^ W[t - 16], 1);
+      let a = h0, b = h1, c = h2, d = h3, e = h4;
+      for (let t = 0; t < 80; t++) {
+        const f = t < 20 ? (b & c) | (~b & d) : t < 40 ? b ^ c ^ d : t < 60 ? (b & c) | (b & d) | (c & d) : b ^ c ^ d;
+        const k = t < 20 ? 0x5A827999 : t < 40 ? 0x6ED9EBA1 : t < 60 ? 0x8F1BBCDC : 0xCA62C1D6;
+        const tmp = (rl(a, 5) + f + e + k + W[t]) >>> 0; e = d; d = c; c = rl(b, 30); b = a; a = tmp;
+      }
+      h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0; h4 = (h4 + e) >>> 0;
+    }
+    const out = new Uint8Array(20), ov = new DataView(out.buffer);
+    [h0, h1, h2, h3, h4].forEach((h, i) => ov.setUint32(i * 4, h)); return out;
+  }
+  function hmacSha1(key, msg) {
+    const k = new Uint8Array(64); k.set(key);
+    const ip = k.map(b => b ^ 0x36), op = k.map(b => b ^ 0x5c);
+    const inner = sha1(new Uint8Array([...ip, ...msg]));
+    return sha1(new Uint8Array([...op, ...inner]));
+  }
+  function b32(s) { const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = '', out = []; for (const c of s) bits += A.indexOf(c).toString(2).padStart(5, '0'); for (let i = 0; i + 8 <= bits.length; i += 8) out.push(parseInt(bits.slice(i, i + 8), 2)); return new Uint8Array(out); }
+  const totpKey = b32('JBSWY3DPEHPK3PXP');
+  function totp() {
+    const now = Math.floor(Date.now() / 1000), paso = Math.floor(now / 30), resto = 30 - (now % 30);
+    $('#totp-seg').textContent = resto;
+    $('#totp-anillo').style.strokeDashoffset = (314.16 * (1 - resto / 30)).toFixed(2);
+    const msg = new Uint8Array(8); let c = paso; for (let i = 7; i >= 0; i--) { msg[i] = c & 0xff; c = Math.floor(c / 256); }
+    const h = hmacSha1(totpKey, msg), off = h[19] & 0xf;
+    const code = (((h[off] & 0x7f) << 24) | (h[off + 1] << 16) | (h[off + 2] << 8) | h[off + 3]) % 1e6;
+    $('#totp-codigo').textContent = String(code).padStart(6, '0');
+  }
+  totp(); setInterval(totp, 1000);
+
+  /* Celular */
+  const TEL = [
+    { vpn: false, tunel: 'apagado', safari: ['No se puede conectar al servidor', 'mal'], bw: null },
+    { vpn: true, tunel: 'activo', safari: ['Cargando la bóveda…', 'info'], bw: null },
+    { vpn: true, tunel: 'activo', safari: ['Contraseña maestra ✓\nCódigo del celular ▢▢▢▢▢▢', 'ok'], bw: null },
+    { vpn: true, tunel: 'activo', safari: null, bw: 'Bóveda bloqueada\nContraseña maestra ▢▢▢▢▢▢▢▢' },
+    { vpn: true, tunel: 'activo', safari: null, bw: 'github.com → sugiere: prueba-arys\ngitlab.com → sin sugerencias' },
+    { vpn: true, tunel: 'activo', safari: null, bw: 'Servidor apagado\nVer ✓  Autocompletar ✓\nGuardar ✗ se agotó el tiempo\n[Reintentar] [Cancelar]' },
+  ];
+  let celIdx = 0;
+  function telefono(i) {
+    const s = TEL[i]; celIdx = i;
+    $('#tel-vpn').textContent = s.vpn ? 'VPN ON' : 'VPN OFF'; $('#tel-vpn').className = 'vpn ' + (s.vpn ? 'on' : 'off');
+    $('#tel-tunel').textContent = s.tunel;
+    $('#tel-safari').hidden = !s.safari;
+    if (s.safari) { const t = $('#tel-safari-txt'); t.textContent = s.safari[0]; t.style.whiteSpace = 'pre-line'; t.style.color = `var(--${s.safari[1]})`; }
+    $('#tel-bw').hidden = !s.bw;
+    if (s.bw) { const t = $('#tel-bw-txt'); t.textContent = s.bw; t.style.whiteSpace = 'pre-line'; }
+    $$('#pasos-cel .paso').forEach((p, k) => p.classList.toggle('activo', k === i));
+  }
+  $$('#pasos-cel .paso').forEach(p => p.addEventListener('click', () => telefono(+p.dataset.p)));
+  telefono(0);
+
+  /* Checklist */
+  $$('#check-demo input').forEach(c => {
+    try { c.checked = localStorage.getItem('demo-' + c.dataset.k) === '1'; } catch {}
+    c.parentElement.classList.toggle('hecho', c.checked);
+    c.addEventListener('change', () => { try { localStorage.setItem('demo-' + c.dataset.k, c.checked ? '1' : '0'); } catch {} c.parentElement.classList.toggle('hecho', c.checked); });
+  });
+
+  /* Navegación */
+  const slides = $$('.slide'), ids = slides.map(s => s.id);
+  let actual = 0, relojIni = null;
+  const lista = $('#indice-lista');
+  slides.forEach((s, i) => { const li = document.createElement('li'); li.textContent = s.dataset.titulo; li.addEventListener('click', () => { ir(i); cerrarIndice(); }); lista.appendChild(li); });
+  const fragsDe = s => $$('.frag', s);
+  function ir(i, alFinal = false) {
+    i = Math.max(0, Math.min(slides.length - 1, i));
+    const prev = slides[actual];
+    if (i !== actual) { prev.classList.remove('activa'); prev.classList.add('saliente'); setTimeout(() => prev.classList.remove('saliente'), 400); }
+    actual = i; const s = slides[i]; s.classList.add('activa');
+    fragsDe(s).forEach(f => f.classList.toggle('on', alFinal));
+    if (s.id === 'capas') mostrarCapa(alFinal ? 5 : -1);
+    if (s.id === 'celular') telefono(alFinal ? 5 : 0);
+    $('#num').textContent = `${i + 1} / ${slides.length}`;
+    $('#hud-titulo').textContent = s.dataset.titulo;
+    $('#progreso').style.width = (i / (slides.length - 1) * 100) + '%';
+    $('#notas-cuerpo').innerHTML = $('.notas-src', s)?.innerHTML || '<p>Sin notas.</p>';
+    $$('#indice-lista li').forEach((li, k) => li.classList.toggle('actual', k === i));
+    try { if (location.hash !== '#' + s.id) history.replaceState(null, '', '#' + s.id); } catch {}
+    if (i > 0 && !relojIni) relojIni = Date.now();
+  }
+  function siguiente() {
+    const s = slides[actual];
+    if (s.id === 'celular' && celIdx < 5) return telefono(celIdx + 1);
+    const pend = fragsDe(s).find(f => !f.classList.contains('on'));
+    if (pend) { pend.classList.add('on'); if (pend.classList.contains('capa')) mostrarCapa(+pend.dataset.capa); return; }
+    ir(actual + 1);
+  }
+  function anterior() {
+    const s = slides[actual];
+    if (s.id === 'celular' && celIdx > 0) return telefono(celIdx - 1);
+    const on = fragsDe(s).filter(f => f.classList.contains('on'));
+    if (on.length) { const f = on[on.length - 1]; f.classList.remove('on'); if (f.classList.contains('capa')) mostrarCapa(+f.dataset.capa - 1); return; }
+    ir(actual - 1, true);
+  }
+  $('#b-next').addEventListener('click', siguiente);
+  $('#b-prev').addEventListener('click', anterior);
+  const notas = $('#notas'), toggleNotas = () => notas.classList.toggle('abierta');
+  $('#b-notas').addEventListener('click', toggleNotas);
+  const indice = $('#indice'), cerrarIndice = () => indice.classList.remove('abierto');
+  $('#b-indice').addEventListener('click', () => indice.classList.toggle('abierto'));
+  function toggleTema() { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('tema', r.dataset.theme); } catch {} }
+  $('#b-tema').addEventListener('click', toggleTema);
+  $('#b-full').addEventListener('click', () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); });
+  try { const t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch {}
+
+  addEventListener('keydown', e => {
+    if (e.target.matches?.('input, textarea')) return;
+    if (modal.classList.contains('abierto')) { if (e.key === 'Escape') modal.classList.remove('abierto'); return; }
+    if (indice.classList.contains('abierto')) { if (e.key === 'Escape' || e.key.toLowerCase() === 'i') cerrarIndice(); return; }
+    switch (e.key) {
+      case 'ArrowRight': case 'ArrowDown': case ' ': case 'PageDown': case 'Enter': e.preventDefault(); siguiente(); break;
+      case 'ArrowLeft': case 'ArrowUp': case 'PageUp': case 'Backspace': e.preventDefault(); anterior(); break;
+      case 'Home': ir(0); break;
+      case 'End': ir(slides.length - 1, true); break;
+      case 'n': case 'N': toggleNotas(); break;
+      case 'i': case 'I': indice.classList.toggle('abierto'); break;
+      case 't': case 'T': toggleTema(); break;
+      case 'f': case 'F': $('#b-full').click(); break;
+    }
+  });
+  setInterval(() => { if (!relojIni) return; const s = Math.floor((Date.now() - relojIni) / 1000); $('#reloj').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }, 1000);
+
+  const k = ids.indexOf(location.hash.slice(1)); ir(k >= 0 ? k : 0);
+  addEventListener('hashchange', () => { const k = ids.indexOf(location.hash.slice(1)); if (k >= 0 && k !== actual) ir(k); });
+})();
+</script>
+</body>
+</html>
