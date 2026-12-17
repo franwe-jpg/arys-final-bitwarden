@@ -21,11 +21,11 @@ Los cuatro tienen que decir `active`, y el peer del celular tiene que tener un
 
 Dejar abiertas y ordenadas tres cosas:
 
-1. Las filminas en el navegador, en pantalla completa (`F`).
-2. Una terminal con el comando de la base ya escrito, sin ejecutar (está más
-   abajo).
-3. La carpeta `docs/img/pruebas/` en el visor de imágenes, para pasar de una
-   captura a otra con la flecha.
+- Las filminas en el navegador, en pantalla completa (`F`).
+- Una terminal con el comando de la base ya escrito, sin ejecutar (está más
+  abajo).
+- La carpeta `docs/img/pruebas/` en el visor de imágenes, para pasar de una
+  captura a otra con la flecha.
 
 En el celular: túnel `arys` **apagado**, Safari sin pestañas, la app de
 Bitwarden cerrada. Nunca en pantalla: la cuenta real, `.env`, `wireguard/`,
