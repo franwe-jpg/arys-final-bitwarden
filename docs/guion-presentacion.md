@@ -21,7 +21,9 @@ Los cuatro tienen que decir `active`, y el peer del celular tiene que tener un
 
 Dejar abiertas y ordenadas tres cosas:
 
-- Las filminas en el navegador, en pantalla completa (`F`).
+- Las filminas en el navegador. Para ensayar, este guion y las filminas pueden
+  ir a media pantalla cada uno: las filminas se adaptan a una ventana angosta
+  (una columna, con desplazamiento). En el examen, pantalla completa (`F`).
 - Una terminal con el comando de la base ya escrito, sin ejecutar (está más
   abajo).
 - La carpeta `docs/img/pruebas/` en el visor de imágenes, para pasar de una

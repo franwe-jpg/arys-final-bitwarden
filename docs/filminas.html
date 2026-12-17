@@ -36,7 +36,7 @@
 html, body { height: 100%; margin: 0; }
 body { background: var(--fondo); color: var(--texto); font-family: var(--cuerpo); font-size: 20px; line-height: 1.45; overflow: hidden; }
 .escenario { position: fixed; inset: 0 0 56px 0; display: grid; place-items: center; overflow: hidden; }
-.lienzo { width: 1280px; height: 720px; position: relative; transform-origin: center center; }
+.lienzo { width: 1280px; height: 720px; position: absolute; left: 50%; top: 50%; transform-origin: center center; }
 .slide {
   position: absolute; inset: 0; padding: 60px 80px 50px;
   display: flex; flex-direction: column; gap: 22px;
@@ -208,6 +208,30 @@ pre { background: var(--fondo-2); border: 1px solid var(--linea); border-radius:
 .faq details { background: var(--panel); border: 1px solid var(--linea); border-radius: 10px; padding: 10px 16px; }
 .faq summary { font-family: var(--display); font-weight: 800; font-size: 19px; cursor: pointer; }
 .faq details p { margin-top: 8px; color: var(--texto-2); font-size: 17px; max-width: 95ch; }
+
+/* Modo estrecho: ventana más alta que ancha (media pantalla, celular). Lo activa el script. */
+[data-estrecho] .slide { padding: 34px 40px 30px; gap: 16px; overflow-y: auto; justify-content: flex-start; }
+[data-estrecho] .slide.portada { justify-content: center; }
+[data-estrecho] h1 { font-size: 44px; }
+[data-estrecho] h2 { font-size: 34px; }
+[data-estrecho] .sub { font-size: 20px; }
+[data-estrecho] .idea { font-size: 24px; max-width: none; }
+[data-estrecho] .portada .capas-fondo { display: none; }
+[data-estrecho] .cols, [data-estrecho] .cols-3, [data-estrecho] .capa-slide .cuerpo,
+[data-estrecho] .pila-wrap, [data-estrecho] .cel { grid-template-columns: 1fr; gap: 18px; align-items: start; flex: none; }
+[data-estrecho] .flujo { grid-template-columns: repeat(3, 1fr); flex: none; }
+[data-estrecho] .pruebas { grid-template-columns: repeat(2, 1fr); }
+[data-estrecho] .cadena { grid-template-columns: 1fr; }
+[data-estrecho] .cadena .fl { transform: rotate(90deg); }
+[data-estrecho] .indice ol { columns: 1; }
+[data-estrecho] .indice { padding: 30px 36px; }
+[data-estrecho] .totp .codigo { font-size: 56px; }
+[data-estrecho] .telefono { height: 440px; }
+[data-estrecho] .tarjeta .num { font-size: 44px; }
+[data-estrecho] .capa.activa { transform: none; }
+[data-estrecho] .hud .atajos { display: none; }
+[data-estrecho] .hud .titulo { max-width: 50vw; }
+[data-estrecho] .modal .caja { padding: 18px 20px; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
@@ -606,7 +630,18 @@ systemctl is-active wg-quick@wg0 arys-firewall fail2ban docker</pre></div>
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
   const lienzo = $('#lienzo');
-  const escalar = () => { lienzo.style.transform = `scale(${Math.min(innerWidth / 1280, (innerHeight - 56) / 720)})`; };
+  /* Modo ancho: lienzo 16:9 de 1280×720. Modo estrecho (ventana más alta que ancha,
+     p. ej. media pantalla junto al guion): lienzo de 880 de ancho y el alto de la ventana,
+     y los layouts de varias columnas pasan a una (ver [data-estrecho] en el CSS). */
+  const escalar = () => {
+    const w = innerWidth, h = innerHeight - 56;
+    const estrecho = w / h < 1.3;
+    document.documentElement.toggleAttribute('data-estrecho', estrecho);
+    const W = estrecho ? 880 : 1280;
+    const H = estrecho ? Math.round(W * h / w) : 720;
+    lienzo.style.width = `${W}px`; lienzo.style.height = `${H}px`;
+    lienzo.style.transform = `translate(-50%, -50%) scale(${Math.min(w / W, h / H)})`;
+  };
   addEventListener('resize', escalar); escalar();
 
   /* Capas */
