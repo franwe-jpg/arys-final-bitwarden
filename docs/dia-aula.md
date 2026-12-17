@@ -68,10 +68,10 @@ mostrarla.
 
 | Dato | Wi-Fi del aula | Hotspot Android |
 |---|---|---|
-| SSID | | |
-| IP de la notebook | | |
-| ¿Hubo handshake? | | |
-| ¿Abrió la bóveda en el iPhone? | | |
+| SSID | `universidad` | |
+| IP de la notebook | `10.0.4.127` (2026-12-17) | |
+| ¿Hubo handshake? | Sí | |
+| ¿Abrió la bóveda en el iPhone? | Sí (guardar un ítem con el túnel apagado dio *tiempo de espera agotado*; con el túnel prendido, guardó) | |
 
 ## El día del examen
 
