@@ -1,10 +1,5 @@
 # Guion de la presentación
 
-Qué decir y qué mostrar, filmina por filmina (`filminas.html`, `N` abre las
-notas). La demo se hace casi toda desde el celular y con las capturas de
-`img/pruebas/`; en la terminal hay un solo comando obligatorio y uno opcional
-al final. Duración pensada: 20 minutos de exposición y el resto para preguntas.
-
 ## Antes de entrar
 
 En la notebook, con el proyector ya conectado:
@@ -21,17 +16,17 @@ Los cuatro tienen que decir `active`, y el peer del celular tiene que tener un
 
 Dejar abiertas y ordenadas tres cosas:
 
-- Las filminas en el navegador. Para ensayar, este guion y las filminas pueden
-  ir a media pantalla cada uno: las filminas se adaptan a una ventana angosta
-  (una columna, con desplazamiento). En el examen, pantalla completa (`F`).
+- Las filminas en el navegador, en pantalla completa (`F`). Para ensayar,
+  pueden ir a media pantalla junto a este guion: se adaptan solas.
 - Una terminal con el comando de la base ya escrito, sin ejecutar (está más
   abajo).
-- La carpeta `docs/img/pruebas/` en el visor de imágenes, para pasar de una
-  captura a otra con la flecha.
+- Este guion impreso o en la otra mitad de la pantalla: las capturas de las
+  pruebas están acá adentro, no hace falta abrir ninguna carpeta.
 
-En el celular: túnel `arys` **apagado**, Safari sin pestañas, la app de
-Bitwarden cerrada. Nunca en pantalla: la cuenta real, `.env`, `wireguard/`,
-`backups/`.
+En el celular: túnel `arys` **apagado** en la app de WireGuard, Safari sin
+pestañas abiertas, la app de Bitwarden cerrada del todo (deslizarla hacia
+arriba en el selector de apps), el autenticador a mano. Nunca en pantalla: la
+cuenta real, `.env`, `wireguard/`, `backups/`.
 
 ## Primera parte: el problema y la solución (5 min)
 
@@ -60,34 +55,42 @@ conclusión: entrar no es lo mismo que leer.
 ## Segunda parte: una capa por filmina (7 min)
 
 En cada una decir qué hace, qué frena y con qué prueba se validó. La prueba se
-muestra con la captura, no se repite.
+muestra con la captura que está acá abajo (también se abre tocando la prueba
+en la filmina "Once pruebas").
 
 **Firewall (T2).** "La notebook descarta todo lo que llega, salvo la VPN. Ni
-siquiera contesta cerrado." Mostrar `T2-firewall-nmap.png`: desde otra notebook
-en la misma red, los cien puertos más comunes dan *filtered*. Es el *default
-deny* de la unidad 5.
+siquiera contesta cerrado." Desde otra notebook en la misma red, los cien
+puertos más comunes dan *filtered*. Es el *default deny* de la unidad 5.
 
-**VPN WireGuard (T9).** "Solo entran los dispositivos cuya clave registré. Un
-dispositivo con otra clave no recibe ni un error." Mostrar
-`T9-autenticacion-dispositivos.png`: la misma interfaz, el mismo destino, y el
-handshake aparece solo cuando la clave está registrada. Es autenticación
-criptográfica, sin usuario ni contraseña.
+![T2: escaneo con nmap desde otra notebook de la misma red; todos los puertos filtrados](img/pruebas/T2-firewall-nmap.png)
+
+**VPN WireGuard (T9).** "Solo entran los dispositivos que yo autoricé. Un
+dispositivo con otra clave no recibe ni un error." La misma interfaz, el mismo
+destino, y el handshake aparece solo cuando la clave está registrada. Es
+autenticación criptográfica, sin usuario ni contraseña.
+
+![T9: con la clave sin registrar no hay handshake; al registrarla, conecta en segundos](img/pruebas/T9-autenticacion-dispositivos.png)
 
 **Tráfico cifrado (T3 y T4).** "Quien esté en la misma Wi-Fi ve solo paquetes
-WireGuard opacos. Adentro del túnel va TLS 1.3: dos capas de cifrado." Mostrar
-`T3-captura-trafico.png`. Si hay tiempo, `T4-cadena-tls.png`: el certificado
-valida solo contra mi raíz; sin la raíz, falla.
+WireGuard opacos. Adentro del túnel va TLS 1.3: dos capas de cifrado." Si hay
+tiempo, la segunda captura: el certificado valida solo contra mi raíz; sin la
+raíz, falla.
+
+![T3: captura en la Wi-Fi (solo WireGuard) y dentro del túnel (TLS 1.3)](img/pruebas/T3-captura-trafico.png)
+
+![T4: la cadena de certificados valida solo con mi raíz instalada](img/pruebas/T4-cadena-tls.png)
 
 **Contraseña más código (T6).** "La contraseña sola no abre nada: el servidor
 pide el código del celular." Decir que se ve en vivo en un minuto.
 
 **Cinco errores, una hora bloqueado (T7).** "fail2ban lee el registro del
-proxy; al quinto error en diez minutos bloquea la IP en el firewall." Mostrar
-`T7-fuerza-bruta.png`: el bloqueo, y el pedido que no recibe respuesta mientras
-dura.
+proxy; al quinto error en diez minutos bloquea la IP en el firewall." En la
+captura: el bloqueo, y el pedido que no recibe respuesta mientras dura.
+
+![T7: seis logins fallidos; al quinto fail2ban bloquea la IP y el servidor deja de responderle](img/pruebas/T7-fuerza-bruta.png)
 
 **El servidor guarda ruido (T5 y T8).** Acá va el único comando en vivo. En la
-terminal ya preparada:
+terminal ya preparada, apretar Enter:
 
 ```
 sqlite3 data/bitwarden/vault.db "select substr(Data,1,90) from Cipher limit 2"
@@ -95,10 +98,16 @@ sqlite3 data/bitwarden/vault.db "select substr(Data,1,90) from Cipher limit 2"
 
 "Esto es lo que hay en la base. Ni la contraseña, ni el usuario, ni la
 dirección del sitio son legibles. Se descifra en mi dispositivo, nunca en el
-servidor." Después, `T8-kdf.png`: si roban la base, lo único que la abre es la
-maestra, y cada intento cuesta un tercio de segundo. La contraseña débil cayó
-en seis segundos porque estaba en una lista de filtraciones; la fuerte, en
-esta CPU, llevaría más que la edad del universo.
+servidor." Si la terminal falla, está la captura:
+
+![T5: la base del servidor, campo por campo cifrado; el usuario de prueba no aparece en texto plano](img/pruebas/T5-zero-knowledge.png)
+
+Después: si roban la base, lo único que la abre es la maestra, y cada intento
+cuesta un tercio de segundo. La contraseña débil cayó en seis segundos porque
+estaba en una lista de filtraciones; la fuerte, en esta CPU, llevaría más que
+la edad del universo.
+
+![T8: la contraseña débil cae en el intento 19; la fuerte es inviable](img/pruebas/T8-kdf.png)
 
 **¿Por qué Bitwarden y no otro?** Una frase por alternativa. Vaultwarden: la
 misma app, pero el código del servidor, que es el que decide quién entra y
@@ -106,38 +115,70 @@ pide el código, no tiene auditorías publicadas. KeePassXC: un archivo, sin
 servidor; sirve para comparar la disponibilidad, no para este trabajo.
 
 **Once pruebas.** Pasar rápido: "una prueba por capa, las once hechas; los
-detalles están en el informe". Tocar una o dos si preguntan.
+detalles están en el informe". Tocar una o dos si preguntan. La del respaldo
+(T10) no se cuenta salvo que pregunten; la captura:
+
+![T10: respaldo con hash verificado, ítem borrado a propósito y recuperado al restaurar](img/pruebas/T10-respaldo.png)
 
 ## Tercera parte: demo con el celular (6 min)
 
-Mostrar la pantalla del celular al jurado (o levantarlo). Orden:
+Mostrar la pantalla del celular al jurado (o levantarlo). Cada paso dice qué
+tocar y qué decir.
 
-**1. Sin VPN, nada responde (T1).** Con el túnel apagado, abrir Safari en
-`https://10.8.0.1`. No carga. "La notebook está acá al lado, en la misma Wi-Fi,
-y no se ve."
+**1. Sin VPN, nada responde (T1).**
+Hacer: abrir la app de WireGuard y confirmar que `arys` está apagado. Abrir
+Safari, escribir `https://10.8.0.1` y Enter. Esperar a que Safari diga que no
+puede conectarse.
+Decir: "La notebook está acá al lado, en la misma Wi-Fi, y no se ve. No hay
+ningún puerto que conteste."
 
-**2. Prendo la VPN.** Activar `arys` en la app de WireGuard. Volver a Safari y
-recargar: aparece el login del web vault, sin advertencia de certificado.
-"Safari lo acepta porque instalé mi propia raíz."
+**2. Prendo la VPN.**
+Hacer: volver a la app de WireGuard, tocar el interruptor de `arys`. Volver a
+Safari y recargar (tirar la página hacia abajo). Aparece el login del web
+vault.
+Decir: "Ahora el celular es un dispositivo autorizado. Safari no avisa nada
+del certificado porque instalé mi propia raíz."
 
-**3. Contraseña más código (T6).** Entrar con la cuenta de prueba: contraseña
-correcta y un código TOTP inventado. Denegado. Repetir con el código real del
-autenticador: entra. **Un solo intento fallido**, no más: cada rechazo cuenta
-para fail2ban y el login correcto suma otro.
+**3. Contraseña más código (T6).**
+Hacer: escribir el email de la cuenta de prueba y la contraseña maestra.
+Cuando pide el código, escribir uno inventado (seis números cualesquiera).
+Rechazado. Abrir el autenticador, leer el código de la cuenta de prueba,
+escribirlo. Entra.
+Decir: "La contraseña era correcta y no alcanzó. El servidor exige el código
+del celular: algo que sé, más algo que tengo."
+Cuidado: **un solo intento fallido**. Cada rechazo cuenta para fail2ban y el
+login correcto suma otro; con cinco en diez minutos el celular queda una hora
+afuera.
 
-**4. La app solo pide la maestra.** Abrir la app de Bitwarden: pide solo la
-contraseña maestra, sin código. "Esto no es iniciar sesión, es desbloquear la
-copia local. El código se pidió una vez, cuando di de alta el celular."
+**4. La app solo pide la maestra.**
+Hacer: cerrar Safari. Abrir la app de Bitwarden. Pide solo la contraseña
+maestra; escribirla. Aparece la bóveda con los ítems de prueba.
+Decir: "Esto no es iniciar sesión, es desbloquear la copia local que ya tiene
+el celular. El código se pidió una sola vez, cuando di de alta este
+dispositivo."
 
-**5. Autocompletado.** Si hay tiempo, abrir `github.com/login` en Safari y
-mostrar que iOS sugiere la cuenta de prueba ahí y no en otro sitio.
+**5. Autocompletado por sitio.**
+Hacer: abrir Safari, ir a `github.com/login`, tocar el campo de usuario. Sobre
+el teclado aparece la sugerencia de Bitwarden con la cuenta de prueba de
+GitHub; tocarla y se completan usuario y contraseña (no hace falta enviar el
+formulario). Después ir a `gitlab.com/users/sign_in`, tocar el campo: no
+sugiere esa cuenta.
+Decir: "Sugiere la cuenta según el sitio en el que estoy. Una página falsa con
+otra dirección no recibe nada: eso también frena el phishing."
 
-**6. Servidor apagado, solo lectura (T11).** No hace falta apagar nada en la
-notebook: apagar el túnel en el celular equivale a que el servidor no esté.
-En la app, ver una contraseña (anda, viene de la caché), editarla y guardar:
-queda esperando y termina en "se agotó el tiempo de espera". Prender el túnel
-y tocar Reintentar: se guarda. "La bóveda sin servidor es de solo lectura, y
-el cambio no se pierde." Esto mismo pasó sin querer en el ensayo del aula.
+**6. Notebook apagada: solo lectura (T11).**
+Hacer: ir a la app de WireGuard y **apagar** `arys` (equivale a que la
+notebook no esté). Volver a Bitwarden, abrir el ítem de GitHub, tocar el ojo
+para ver la contraseña: se ve. Tocar Editar, cambiar una letra de la
+contraseña, Guardar. Queda esperando y termina en "se agotó el tiempo de
+espera", con Reintentar y Cancelar. Volver a WireGuard, **prender** `arys`,
+volver a Bitwarden y tocar Reintentar: se guarda.
+Decir: "Con el servidor apagado la bóveda es de solo lectura: ver y
+autocompletar andan desde la caché, guardar necesita el servidor. El cambio no
+se pierde, queda pendiente hasta reconectar. Es la limitación de usar una
+notebook como servidor, y la cuento como tal."
+
+Dejar el túnel **prendido** al terminar, por si piden algo más.
 
 ## Cuarta parte: cierre (2 min)
 
@@ -179,5 +220,5 @@ sudo fail2ban-client set bitwarden-caddy unbanip 10.8.0.1
 - La app del celular se queda "cargando": apagar y prender el túnel.
 - Se bloqueó un dispositivo por error: el desbloqueo de arriba, cambiando la
   IP (`10.8.0.2` es el celular).
-- Nada anda: seguir con las capturas. Las once pruebas ya están hechas y
-  documentadas; la demo ilustra, no demuestra.
+- Nada anda: seguir con las capturas de este guion. Las once pruebas ya están
+  hechas y documentadas; la demo ilustra, no demuestra.
