@@ -27,3 +27,7 @@ evidencias/
 docs/informe.*
 # Archivos intermedios .odt
 *.odt
+
+# Notas internas de trabajo (quedan solo en la notebook)
+HANDOFF.md
+CLAUDE.md

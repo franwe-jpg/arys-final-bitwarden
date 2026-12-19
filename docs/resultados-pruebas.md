@@ -89,7 +89,7 @@ para simular una pérdida, `restaurar.sh`, y comparar el estado.
 **Conclusión:** el respaldo es consistente y restaurable. El hash detecta
 corrupción antes y durante la restauración, y la copia del estado previo evita
 perder datos si la restauración saliera mal. Cubre la amenaza de "perder la
-notebook sin respaldo = perder la bóveda" (§7 del HANDOFF).
+notebook sin respaldo = perder la bóveda".
 
 **Nota operativa:** el respaldo contiene claves del servidor → se guarda fuera
 del repo (`backups/` está en `.gitignore`) con permisos 600. Tras confirmar la
@@ -154,7 +154,7 @@ y reintentar.
 **Conclusión:** con el servidor caído la bóveda es de **solo lectura**: ver y
 autocompletar andan desde la caché, pero guardar necesita el servidor. El cambio
 no se pierde: queda pendiente y se sincroniza al reconectar. Confirma la
-limitación documentada (HANDOFF §7: la notebook no está encendida 24/7).
+limitación documentada: la notebook no está encendida 24/7.
 **Evidencia:** capturas del iPhone (ver OK, editar, error al guardar, guardado OK
 tras reconectar).
 
